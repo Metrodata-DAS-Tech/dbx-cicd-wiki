@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Model Lifecycle Module</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: internal session material, read alone or presented
+   IDEA the same engineering datasheet as the other modules; here a shelf of numbered model versions with movable labels
+   PICTURE the training job feeding a row of registered versions, with the challenger and champion labels hanging over them and inference reading the champion
+   COLOUR white ground, black ink, cobalt for champion and identity, green for challenger and automatic steps, red for cautions
+   TYPE Space Grotesk 600 + Inter, JetBrains Mono for code
+   LAYOUT cobalt title strip; the shelf picture full width; one module as a stacked sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--mute:light-dark(#4a5062,#a3aac0);--line:light-dark(#d8dcea,#2a3150);--zone:light-dark(#eef2ff,#131a33);--cob:light-dark(#1240e0,#7d98ff);--cobink:light-dark(#ffffff,#0a0d18);--grn:light-dark(#0a7f50,#3ccf8e);--grnz:light-dark(#e6f6ee,#0f2a20);--warn:light-dark(#b3261e,#ff8a80);--warnz:light-dark(#fdecea,#2e1514);--code:light-dark(#f5f6fa,#10142a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:21px;margin-top:36px}
+h4{font-size:17px;margin-top:22px}
+p{margin:12px 0}
+a{color:var(--cob)}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;margin:14px 0}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+.read{max-width:820px}
+.strip{background:var(--cob);color:var(--cobink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.strip p{max-width:760px;font-size:18px;margin:14px 0 0}
+.strip .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:15px;opacity:.92}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .wrap{display:flex;gap:4px 22px;flex-wrap:wrap;padding-block:10px;font-size:15px;font-weight:500}
+nav a{text-decoration:none;color:var(--ink);white-space:nowrap}
+nav a:hover{color:var(--cob)}
+.modhead{display:grid;gap:18px;align-items:end}
+@media(min-width:800px){.modhead{grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr)}}
+.num{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(64px,9vw,104px);line-height:.85;color:var(--cob)}
+.glance{border:1px solid var(--line);border-radius:6px;padding:12px 16px;font-size:15px;display:grid;gap:4px}
+.glance b{font-weight:600}
+.shelfwrap{display:grid;gap:16px;margin-top:28px}
+@media(min-width:1000px){.shelfwrap{grid-template-columns:minmax(0,.8fr) minmax(0,2fr) minmax(0,.8fr);align-items:center}}
+.job{border:1px solid var(--line);border-radius:8px;padding:14px;font-size:14px;display:grid;gap:8px}
+.job b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.task{border-left:4px solid var(--grn);padding:4px 0 4px 10px;background:var(--grnz);border-radius:0 4px 4px 0}
+.job.inf .task{border-color:var(--cob);background:var(--zone)}
+.shelf{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 16px}
+.shelf .t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.shelf .t b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.vers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:40px}
+.ver{position:relative;border:1px solid var(--line);border-radius:6px;padding:10px;text-align:center;background:var(--bg);font-size:13px;color:var(--mute)}
+.ver b{display:block;font:700 clamp(22px,3vw,30px) "Space Grotesk",sans-serif;color:var(--ink)}
+.flag{position:absolute;left:50%;top:-34px;transform:translateX(-50%);white-space:nowrap;font:600 13px Inter,sans-serif;padding:3px 10px;border-radius:99px}
+.flag.ch{background:var(--cob);color:var(--cobink)}
+.flag.cl{background:var(--grn);color:var(--cobink)}
+.ver.champ{border:2px solid var(--cob)}
+.ver.chall{border:2px dashed var(--grn)}
+.shelf .foot{margin-top:12px;font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.cols{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr))}
+.term{display:grid;grid-template-columns:minmax(7.5em,max-content) minmax(0,1fr);gap:6px 16px;font-size:15px;margin:12px 0}
+.term dt{font-weight:600}
+.term dd{margin:0}
+.note{border-left:4px solid var(--warn);background:var(--warnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.ok{border-left:4px solid var(--grn);background:var(--grnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.info{border-left:4px solid var(--cob);background:var(--zone);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+ol.steps{padding-left:22px}
+ol.steps>li{margin:10px 0;padding-left:4px}
+.check li{margin:6px 0}
+.sec{border-top:1px solid var(--line)}
+.gate{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));margin:18px 0}
+.gate div{border:1px solid var(--line);border-top:4px solid var(--cob);border-radius:6px;padding:10px 12px;font-size:14px;background:var(--zone)}
+.gate b{display:block;font-family:"Space Grotesk",sans-serif;font-size:16px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.st thead{display:none}.st tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.st td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.st td::before{content:attr(data-l);color:var(--mute);font-weight:600}.term{grid-template-columns:minmax(0,1fr)}.term dd{margin-bottom:8px}.vers{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:44px}}
+</style>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="wrap">
+    <h1>Model lifecycle in Unity Catalog</h1>
+    <p>Session material for module 11 of the CI/CD learning path: how a model is trained, registered, compared and put to work in each environment, and why the pipeline deploys training code rather than models.</p>
+    <div class="meta"><span>For the DS and ML people; others read</span><span>About 2 hours, after modules 4, 5 and 8</span><span>Exercises in the MII sandbox</span></div>
+  </div>
+</header>
+
+<nav><div class="wrap"><a href="#shelf">Versions and aliases</a><a href="#code">Code, not models</a><a href="#gate">The promotion gate</a><a href="#envs">Per environment</a><a href="#rollback">Rolling back a model</a><a href="#lab">Hands-on</a><a href="#check">Check yourself</a></div></nav>
+
+<section class="band" id="shelf">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">11</div>
+      <h2>Versions never change; labels move</h2>
+      <div class="glance"><span><b>For</b> DS and ML; everyone else reads it</span><span><b>Time</b> about 2 hours</span><span><b>You'll be able to</b> follow a model from a training run to the predictions it makes, change which version is used, and explain why we retrain in each environment</span></div>
+    </div>
+
+    <div class="shelfwrap">
+      <div class="job">
+        <b>Training job</b>
+        <div class="task">build_training_features</div>
+        <div class="task">train_model: logs a run, registers a new version, labels it <b>challenger</b></div>
+        <div class="task">promote_model: moves <b>champion</b> if the challenger wins</div>
+      </div>
+      <div class="shelf" aria-label="Registered model with four versions; champion on version 3, challenger on version 4">
+        <div class="t"><b>Registered model</b><code>cat_prod.customer_churn.churn_model</code></div>
+        <div class="vers">
+          <div class="ver"><b>v1</b>run 2026-09-01<br>auc 0.71</div>
+          <div class="ver"><b>v2</b>run 2026-10-01<br>auc 0.74</div>
+          <div class="ver champ"><span class="flag ch">@champion</span><b>v3</b>run 2026-11-01<br>auc 0.77</div>
+          <div class="ver chall"><span class="flag cl">@challenger</span><b>v4</b>run 2026-12-01<br>auc 0.765</div>
+        </div>
+        <div class="foot">v4 didn't beat v3, so the champion label stayed on v3. Each version links back to the run that made it.</div>
+      </div>
+      <div class="job inf">
+        <b>Inference job</b>
+        <div class="task">score: loads <code>models:/…@champion</code>, writes predictions for the run date</div>
+        <span style="color:var(--mute)">Reads the label at run time, so moving it changes the next run without a deploy.</span>
+      </div>
+    </div>
+
+    <div class="cols" style="margin-top:28px">
+      <div>
+        <h3 style="margin-top:0">Words you'll see</h3>
+        <dl class="term">
+          <dt>Experiment</dt><dd>A folder of training runs. Ours is created by the bundle, one per target</dd>
+          <dt>Run</dt><dd>One training attempt, with its parameters, metrics and files (the logged model)</dd>
+          <dt>Registered model</dt><dd>A named model in Unity Catalog: <code>catalog.schema.name</code></dd>
+          <dt>Version</dt><dd>One registered copy of a run's model, numbered 1, 2, 3… It never changes</dd>
+          <dt>Alias</dt><dd>A movable label on one version, such as <code>@champion</code></dd>
+          <dt>Signature</dt><dd>The input and output columns a model expects, required for Unity Catalog</dd>
+        </dl>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Behind the scenes</h3>
+        <ul>
+          <li>A run's metrics and parameters go to MLflow tracking in the workspace; the model's files go to storage.</li>
+          <li>Registering copies the model's files into the registered model's storage in Unity Catalog and creates the next version number, linked to its run.</li>
+          <li>An alias is only a pointer stored in Unity Catalog. <code>models:/…@champion</code> is looked up <b>each time a model is loaded</b>.</li>
+          <li>Models are Unity Catalog objects like tables (module 8): <code>CREATE MODEL</code> on the schema to register, <code>EXECUTE</code> to load. Moving an alias needs the model's owner, in SIT and prod the deploy service principal.</li>
+          <li>The old "Staging" and "Production" stages belong to the legacy workspace registry. In Unity Catalog, aliases replace them.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="code">
+  <div class="wrap">
+    <h2>The pipeline deploys code, not models</h2>
+    <div class="cols">
+      <div>
+        <p>A release puts the <b>training code</b> and the <b>inference code</b> into an environment. That environment's training job then makes its own models from its own data, and its promotion gate decides which one inference uses.</p>
+        <p>SIT runs on the non-prod AWS account with no prod data, so no model is ever trained there: it's only a deployment checkpoint on the way to prod.</p>
+      </div>
+      <div>
+        <h4 style="margin-top:0">What this gives us</h4>
+        <ul>
+          <li>Every prod model can be explained: this code (a tag), this data (a run date), this run (its metrics).</li>
+          <li>No copying of model files between workspaces or AWS accounts, and no special permissions for it.</li>
+          <li>Releasing code doesn't retrain anything. Training runs on its own schedule, or when someone triggers it.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note"><b>Open decision: train in prod, or train in exp and promote?</b> The template does what this section describes: each environment trains its own model. The Databricks platform team's input is different: train official models in exp, which already reads prod data, and promote the trained model to prod instead of retraining it, so the evaluation done in exp carries over. Where models are stored, how a version moves to prod, and where the champion/challenger gate runs are being agreed. Until then, treat this section as the current template, not the final design.</div>
+    <div class="info"><b>Where experimenting happens.</b> In the exp workspace you can train on real data (read-only) and write to your own schema, so you can compare ideas properly. The DS flow is exp → prod: when an idea is good, it reaches prod through a merge request, passing the SIT checkpoint on the way.</div>
+  </div>
+</section>
+
+<section class="band sec" id="gate">
+  <div class="wrap">
+    <h2>The promotion gate in our template</h2>
+    <p class="read">The rule lives in <code>conf/training.yml</code>, in Git, so changing it gets reviewed like any code:</p>
+    <div class="cols">
+<pre><code>registration:
+  alias: challenger          # every new version gets this
+
+promotion:
+  metric: auc                # a metric returned by fit_and_log
+  greater_is_better: true    # false for error metrics such as rmse
+  min_delta: 0.0             # how much better it must be
+  champion_alias: champion   # the alias inference scores with</code></pre>
+      <div class="gate">
+        <div><b>No champion yet</b>The challenger becomes champion</div>
+        <div><b>Champion lacks the metric</b>The challenger becomes champion</div>
+        <div><b>Better by more than <code>min_delta</code></b>The challenger becomes champion</div>
+        <div><b>Otherwise</b>The champion stays; the verdict is logged</div>
+      </div>
+    </div>
+    <ul class="read">
+      <li>Every decision is logged by <code>promote_model</code> with both scores, for example <code>auc: challenger 0.765 vs champion 0.77, improvement -0.005 &lt;= 0.0</code>.</li>
+      <li>Setting the bundle variable <code>auto_promote: "false"</code> on a target turns the gate into advice: it still logs its verdict, but leaves the alias for a person to move.</li>
+      <li>Comparing against the champion's <b>original</b> metrics is simple, but those were measured on older data. If data shifts a lot, consider re-scoring the champion on the same evaluation data as the challenger. That's a change to <code>fit_and_log</code> and the gate, not to the pipeline.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band sec" id="envs">
+  <div class="wrap">
+    <h2>What a model means in each environment</h2>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Environment</th><th>Data</th><th>Models there</th><th><code>auto_promote</code></th></tr></thead>
+      <tbody>
+        <tr><td data-l="Env"><b>dev</b></td><td data-l="Data">Synthetic or masked</td><td data-l="Models">Prove the code runs. Scores mean nothing</td><td data-l="auto_promote">true</td></tr>
+        <tr><td data-l="Env"><b>exp</b></td><td data-l="Data">Real, read-only</td><td data-l="Models">Where models are tested and compared on real data. Possibly also the official training pipeline (open decision)</td><td data-l="auto_promote">true</td></tr>
+        <tr><td data-l="Env"><b>SIT</b></td><td data-l="Data">No prod data</td><td data-l="Models">None: SIT is a deployment checkpoint. The jobs are deployed, not run</td><td data-l="auto_promote">n/a</td></tr>
+        <tr><td data-l="Env"><b>prod</b></td><td data-l="Data">Real</td><td data-l="Models">The models the business uses</td><td data-l="auto_promote">true, or false while the team builds trust in the gate</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><b>A brand-new environment has no champion.</b> Inference fails until training has run once there. On a first deploy, run training before the first scheduled inference.</div>
+  </div>
+</section>
+
+<section class="band sec" id="rollback">
+  <div class="wrap">
+    <h2>Rolling back a model</h2>
+    <div class="cols">
+      <div>
+        <p>If the champion turns out to be bad, move <code>@champion</code> back to the previous version. The next inference run uses it, with no deploy and no retraining. Code rollback is a different thing (module 12).</p>
+<pre><code>from mlflow import MlflowClient
+import mlflow
+
+mlflow.set_registry_uri("databricks-uc")
+MlflowClient().set_registered_model_alias(
+    "cat_prod.customer_churn.churn_model", "champion", "3")</code></pre>
+        <p>Then re-run inference for the affected dates (module 13).</p>
+      </div>
+      <div class="note"><b>Who can do this in prod?</b> Moving an alias needs ownership of the model, which in prod is the deploy service principal. People don't have it. Two options to agree with the platform owners: grant a small group <code>MANAGE</code> on prod models, or add a small "set champion" job to the template, which the prod operators can trigger with a version number and which runs as the service principal. The second keeps every change inside a job's run history. Neither is in the template yet.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="lab">
+  <div class="wrap">
+    <h2>Hands-on in the sandbox</h2>
+    <p class="read">Predict a taxi fare from the trip's distance and hour, using <code>samples.nyctaxi.trips</code> and your <code>sbx</code> profile as <code>dev</code>, as in module 5. The code is deliberately small; the point is the lifecycle, not the model.</p>
+    <ol class="steps read">
+      <li>Generate a project with <code>dbx-job-cookiecutter modeling</code>, using <code>cat_lab</code> and your pair's schema. In <code>databricks.yml</code>, set the dev target's <code>source_catalog</code> to <code>samples</code>. Add <code>scikit-learn</code> and <code>pandas</code> to both jobs' environment dependencies and to <code>pyproject.toml</code>, then run <code>make lock</code>.</li>
+      <li>Fill in the three stubs:
+<pre><code># preprocessing/features.py
+from pyspark.sql import functions as F
+
+def build_features(spark, ctx, config):
+    trips = spark.table(ctx.source("nyctaxi.trips"))
+    return (trips.where(F.to_date("tpep_pickup_datetime") == F.lit(ctx.run_date))
+            .select("trip_distance",
+                    F.hour("tpep_pickup_datetime").alias("pickup_hour"),
+                    "fare_amount"))
+
+# training/model.py (keep MODEL_ARTIFACT_PATH from the stub)
+import mlflow.sklearn
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+from sklearn.model_selection import train_test_split
+
+FEATURES = ["trip_distance", "pickup_hour"]
+
+def fit_and_log(features, config):
+    pdf = features.toPandas()
+    x_train, x_test, y_train, y_test = train_test_split(
+        pdf[FEATURES], pdf["fare_amount"], test_size=0.25, random_state=0)
+    model = LinearRegression().fit(x_train, y_train)
+    mlflow.sklearn.log_model(model, name=MODEL_ARTIFACT_PATH, input_example=x_train.head(5))
+    return {"rmse": mean_squared_error(y_test, model.predict(x_test)) ** 0.5}
+
+# inference/prediction.py
+import mlflow
+
+def predict(features, model_uri, config):
+    model = mlflow.pyfunc.load_model(model_uri)
+    pdf = features.toPandas()
+    pdf["prediction"] = model.predict(pdf[["trip_distance", "pickup_hour"]])
+    return features.sparkSession.createDataFrame(pdf)</code></pre>
+        In <code>conf/training.yml</code>, set <code>metric: rmse</code> and <code>greater_is_better: false</code>.</li>
+      <li><code>make test</code>, <code>make deploy</code>, then <code>make run-train RUN_DATE=2016-01-10</code>. In Catalog Explorer, find the model: version 1 has both <code>@challenger</code> and <code>@champion</code>. Why?</li>
+      <li><code>make run-train RUN_DATE=2016-01-20</code>. Read <code>promote_model</code>'s log line and check where the labels are now.</li>
+      <li>Set <code>min_delta: 100</code> (an impossible improvement), deploy, train another date, and see the champion stay.</li>
+      <li>Set <code>auto_promote: "false"</code> on the dev target, set <code>min_delta</code> back to 0, deploy, train again: the log says it would promote, but nothing moves.</li>
+      <li><code>make run-inference RUN_DATE=2016-02-01</code>. Query the predictions next to the real <code>fare_amount</code>.</li>
+      <li>Move <code>@champion</code> to another version (in Catalog Explorer or with the snippet above), run inference for the same date again, and compare. Nothing was redeployed.</li>
+      <li>Follow the lineage backwards: from the champion version to its run, its <code>run_date</code> parameter, its metrics, and the experiment it lives in.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band sec" id="check">
+  <div class="wrap">
+    <h2>Check yourself</h2>
+    <ul class="check read">
+      <li>What's the difference between a version and an alias, and which one does inference ask for?</li>
+      <li>Why does moving <code>@champion</code> change predictions without a deploy?</li>
+      <li>Why is no model ever trained in SIT?</li>
+      <li>Where is the promotion rule, and how would you make prod promotions a human decision?</li>
+      <li>A new prod model is worse than the last one. What do you do, and who can do it?</li>
+      <li>Inference fails in a fresh environment with "no version for alias champion". Why, and what's the fix?</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Model, catalog and schema names and the metrics in the picture are placeholders. Part of the CI/CD learning path, for the DS and ML track, after modules 4, 5 and 8. The lab code is a sketch for the sandbox, not a pattern for real models.</p>
+  </div>
+</footer>
+
+</body>
+</html>

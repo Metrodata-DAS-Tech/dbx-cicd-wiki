@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CI/CD Learning Path</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an internal index for the team, opened often
+   IDEA the cover sheet of the same engineering datasheet set: a parts list of 13 numbered sheets, grouped in five parts
+   PICTURE the 13 module tiles as the map, with a track switch that lights up one path (everyone, platform, DS/ML) and totals its hours
+   COLOUR white ground, black ink, cobalt for the path, green for the DS/ML track, pale cobalt zones
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT cobalt title strip; track switch and totals, then the five parts as rows of tiles; setup and open questions below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--mute:light-dark(#4a5062,#a3aac0);--line:light-dark(#d8dcea,#2a3150);--zone:light-dark(#eef2ff,#131a33);--cob:light-dark(#1240e0,#7d98ff);--cobink:light-dark(#ffffff,#0a0d18);--grn:light-dark(#0a7f50,#3ccf8e);--grnz:light-dark(#e6f6ee,#0f2a20);--warn:light-dark(#b3261e,#ff8a80);--warnz:light-dark(#fdecea,#2e1514);--code:light-dark(#f5f6fa,#10142a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px}
+p{margin:12px 0}
+a{color:var(--cob)}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.read{max-width:820px}
+.strip{background:var(--cob);color:var(--cobink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.strip p{max-width:780px;font-size:18px;margin:14px 0 0}
+.draft{display:inline-block;margin-top:18px;font-size:14px;font-weight:600;background:var(--cobink);color:var(--cob);padding:4px 12px;border-radius:99px}
+.bar{display:grid;gap:16px;align-items:center}
+@media(min-width:860px){.bar{grid-template-columns:minmax(0,1fr) auto}}
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{font:600 15px Inter,sans-serif;padding:10px 16px;min-height:44px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.switch button:hover{border-color:var(--cob)}
+.switch button:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.switch button[aria-pressed=true]{background:var(--cob);border-color:var(--cob);color:var(--cobink)}
+.totals{display:flex;gap:24px;flex-wrap:wrap}
+.totals div{font-size:14px;color:var(--mute)}
+.totals b{display:block;font:700 clamp(28px,3.6vw,40px) "Space Grotesk",sans-serif;color:var(--ink);line-height:1;font-variant-numeric:tabular-nums}
+.who{margin:14px 0 0;font-size:15px;color:var(--mute);max-width:820px}
+.part{display:grid;gap:14px;margin-top:26px}
+@media(min-width:900px){.part{grid-template-columns:200px minmax(0,1fr);gap:20px}}
+.plabel h3{font-size:20px}
+.plabel span{display:block;font-size:14px;color:var(--mute);margin-top:4px}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(15.5em,1fr))}
+.tile{display:flex;flex-direction:column;gap:6px;border:1.5px solid var(--line);border-radius:8px;padding:14px 16px;text-decoration:none;color:var(--ink);background:var(--bg);transition:opacity .2s,border-color .2s,background .2s}
+.tile:hover{border-color:var(--cob)}
+.tile:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.tile .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tile .n{font:700 30px "Space Grotesk",sans-serif;color:var(--cob);line-height:1}
+.tile .h{font-size:14px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile b{font-family:"Space Grotesk",sans-serif;font-size:18px;font-weight:600;line-height:1.2}
+.tile .d{font-size:14px;color:var(--mute)}
+.tile .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.tag{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--zone);color:var(--cob);white-space:nowrap}
+.tag.ds{background:var(--grnz);color:var(--grn)}
+.tag.pf{background:var(--cob);color:var(--cobink)}
+.tile.on{border-color:var(--cob);background:var(--zone)}
+.tile.on.dsm{border-color:var(--grn);background:var(--grnz)}
+.tile.off{opacity:.38}
+.order{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;margin-top:22px;font-size:15px}
+.order .s{font:600 14px "Space Grotesk",sans-serif;background:var(--zone);color:var(--cob);border-radius:6px;padding:4px 9px;white-space:nowrap}
+.order .ar{color:var(--mute)}
+.sec{border-top:1px solid var(--line)}
+.cols{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(19em,1fr))}
+.list{padding-left:20px;margin:10px 0}
+.list li{margin:7px 0;font-size:15px}
+.list li span{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.pages{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(17em,1fr));margin-top:16px}
+.pages a{display:block;border:1px solid var(--line);border-radius:6px;padding:12px 14px;text-decoration:none;color:var(--ink);font-size:15px}
+.pages a:hover{border-color:var(--cob)}
+.pages a b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px;color:var(--cob)}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.st thead{display:none}.st tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.st td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.st td::before{content:attr(data-l);color:var(--mute);font-weight:600}}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="wrap">
+    <h1>CI/CD learning path</h1>
+    <p>Thirteen sessions that take the team from Git basics to running our Databricks CI/CD day to day. Each module explains the ideas in plain language, shows how they apply to our setup, and ends with a hands-on exercise in the MII sandbox and a short "check yourself" list.</p>
+    <span class="draft">Draft: the exercises haven't been dry-run in the sandbox yet</span>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <div class="bar">
+      <div>
+        <h2>Pick a track to see your path</h2>
+        <div class="switch" role="group" aria-label="Track" style="margin-top:14px">
+          <button type="button" id="t-all" data-track="all" aria-pressed="true">All modules</button>
+          <button type="button" id="t-core" data-track="core" aria-pressed="false">Everyone</button>
+          <button type="button" id="t-pf" data-track="pf" aria-pressed="false">Platform</button>
+          <button type="button" id="t-ds" data-track="ds" aria-pressed="false">DS and ML</button>
+        </div>
+      </div>
+      <div class="totals" aria-live="polite">
+        <div><b id="tot-n">13</b>sessions</div>
+        <div><b id="tot-h">26</b>hours</div>
+      </div>
+    </div>
+    <p class="who" id="who">Every module in the path. Everyone does the core ten; platform-leaning people add Terraform, and the DS and ML people add the model lifecycle.</p>
+
+    <div id="map"></div>
+
+    <div class="order" aria-label="Suggested order">
+      <span style="font-weight:600;margin-right:6px">Suggested order:</span>
+      <span class="s">1</span><span class="ar">→</span><span class="s">2</span><span class="ar">→</span><span class="s">3</span><span class="ar">→</span><span class="s">4</span><span class="ar">→</span><span class="s">5</span><span class="ar">→</span><span class="s">6</span><span class="ar">→</span><span class="s">7</span><span class="ar">→</span><span class="s">8</span><span class="ar">→</span><span class="s">9 and 10 / 11, by track</span><span class="ar">→</span><span class="s">12</span><span class="ar">→</span><span class="s">13</span>
+    </div>
+    <p class="read" style="font-size:15px;color:var(--mute)">One or two sessions a week fits alongside project work. Modules 12 and 13 bring everything together, so keep them for last and run them with the whole team.</p>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>How a session runs</h2>
+    <div class="cols" style="margin-top:14px">
+      <div>
+        <ol class="list">
+          <li><b>Explain</b> (about 30 minutes): the module's concepts and "how it applies to us". <span>The page is written to be read alone too.</span></li>
+          <li><b>Demo</b> (about 15 minutes): the lead runs the first steps of the exercise.</li>
+          <li><b>Hands-on</b> (about an hour): pairs work through the exercise in the sandbox.</li>
+          <li><b>Check yourself</b> (about 15 minutes): go round the questions as a group.</li>
+        </ol>
+      </div>
+      <div>
+        <p style="margin-top:0">Rotate who leads. Preparing a module is the fastest way to learn it, and it spreads the knowledge instead of keeping it with one person.</p>
+        <p>Before each session the lead does a dry run of the exercise and replaces any placeholder (names, URLs, error messages) with what the sandbox actually shows.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>Sandbox setup for the leads</h2>
+    <p class="read">Everything the exercises assume, gathered from all modules. The numbers say which modules need each item.</p>
+    <div class="cols">
+      <div>
+        <h3>GitLab (sandbox group)</h3>
+        <ul class="list">
+          <li>A practice project per person <span>(1, 3)</span></li>
+          <li>Protected <code>main</code> and protected <code>v*</code> tags, a small maintainer group <span>(1, 12)</span></li>
+          <li>A <code>ci-lab</code> project for the practice component <span>(3)</span></li>
+          <li>The <code>dbx-bundle</code> component published at a tag <span>(12, 13)</span></li>
+          <li>Group variables: <code>DATABRICKS_ACCOUNT_ID</code>, the SIT and prod hosts, the SIT and prod client IDs (protected) <span>(7, 12)</span></li>
+          <li>"Prevent outdated deployment jobs" turned on <span>(12)</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Databricks (sandbox SIT and prod)</h3>
+        <ul class="list">
+          <li>A <code>cat_lab</code> catalog with <code>CREATE SCHEMA</code> for the pairs <span>(5, 8, 11)</span></li>
+          <li>A service principal per pair, with the "Service principal: User" role for its pair <span>(6, 7, 8)</span></li>
+          <li>Federation policies for each pair's GitLab project (account admin) <span>(7, 12)</span></li>
+          <li>SIT and prod deploy service principals with their grants and schemas <span>(12, 13)</span></li>
+          <li>System tables enabled and readable <span>(13)</span></li>
+          <li>One source table the SIT service principal can't read, for the break-and-fix lab <span>(13)</span></li>
+          <li>An S3 bucket for Terraform state <span>(9, 10)</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Each laptop</h3>
+        <ul class="list">
+          <li>Git, <code>uv</code>, and the Databricks CLI v1.20 or later <span>(1, 4)</span></li>
+          <li><code>dbx-job-cookiecutter</code> installed with <code>uv tool install</code> <span>(5, 11, 12)</span></li>
+          <li>A <code>sbx</code> CLI profile for the sandbox SIT workspace <span>(4, 5, 6, 11)</span></li>
+          <li>Terraform 1.10 or later <span>(9, 10)</span></li>
+          <li>Docker, optional, for the local Vault exercise <span>(10)</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>The pages</h2>
+    <div class="pages">
+      <a href="foundations-modules.html"><b>Modules 1 to 3</b>CI/CD foundations</a>
+      <a href="bundles-template-identity-modules.html"><b>Modules 4 to 6</b>Bundles, our template, and identities</a>
+      <a href="oidc-terraform-modules.html"><b>Modules 7, 9 and 10</b>OIDC and Terraform</a>
+      <a href="uc-access-module.html"><b>Module 8</b>Unity Catalog access and secrets</a>
+      <a href="model-lifecycle-module.html"><b>Module 11</b>Model lifecycle in Unity Catalog</a>
+      <a href="cicd-end-to-end-module.html"><b>Module 12</b>Our CI/CD, end to end</a>
+      <a href="running-it-module.html"><b>Module 13</b>Running it day to day</a>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Names, catalogs and URLs inside the modules are placeholders. Source pages are kept with the project templates.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const P = {
+    a: "foundations-modules.html",
+    b: "bundles-template-identity-modules.html",
+    c: "oidc-terraform-modules.html",
+    d: "uc-access-module.html",
+    e: "model-lifecycle-module.html",
+    f: "cicd-end-to-end-module.html",
+    g: "running-it-module.html"
+  };
+  const parts = [
+    ["A", "Foundations", "What everything else builds on"],
+    ["B", "Databricks side", "Packaging and starting a project"],
+    ["C", "Identity and security", "Who acts, and what they may touch"],
+    ["D", "Infrastructure as code", "Building the platform with Terraform"],
+    ["E", "End to end", "Models, the pipeline, and running it"]
+  ];
+  // track: core = everyone, pf = platform add-on, ds = DS/ML add-on
+  const mods = [
+    [1, "A", "Git and GitLab workflow", "Branches, merge requests, tags, versions, undoing safely", 2, "core", P.a, "#m1"],
+    [2, "A", "What CI/CD is, and why", "Delivery vs deployment, the four environments, data and ML", 1.5, "core", P.a, "#m2"],
+    [3, "A", "GitLab CI basics", "Pipeline files, rules, variables, runners, components", 2, "core", P.a, "#m3"],
+    [4, "B", "Databricks Asset Bundles", "databricks.yml, targets, modes, what deploy does", 2, "core", P.b, "#m4"],
+    [5, "B", "Our project template", "Layout, config, Makefile, hooks, the four targets", 2, "core", P.b, "#m5"],
+    [6, "C", "Users, groups, service principals", "Owner vs run-as, why CI deploys as a service principal", 1.5, "core", P.b, "#m6"],
+    [7, "C", "OIDC: signing in without secrets", "Tokens, claims, federation policies, sign-in errors", 2, "core", P.c, "#m7"],
+    [8, "C", "Unity Catalog access and secrets", "The three keys, credential vending, secret scopes", 2, "core", P.d, ""],
+    [9, "D", "Terraform basics", "Plan, apply, state, drift, reading a plan safely", 2, "pf", P.c, "#m9"],
+    [10, "D", "Terraform for Databricks", "Onboarding as code, secrets, Vault, rotation", 2, "pf", P.c, "#m10"],
+    [11, "E", "Model lifecycle in Unity Catalog", "Versions, aliases, the promotion gate, rollback", 2, "ds", P.e, ""],
+    [12, "E", "Our CI/CD, end to end", "From commit to a tagged prod release, and rollback", 2.5, "core", P.f, ""],
+    [13, "E", "Running it day to day", "Triage, re-runs, alerts, incidents, runbooks", 2.5, "core", P.g, ""]
+  ];
+  const label = {core: ["Everyone", ""], pf: ["Platform", "pf"], ds: ["DS and ML", "ds"]};
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const map = document.getElementById("map");
+  map.innerHTML = parts.map(([k, name, sub]) =>
+    `<div class="part"><div class="plabel"><h3>${esc(name)}</h3><span>${esc(sub)}</span></div><div class="tiles">` +
+    mods.filter(m => m[1] === k).map(([n, , t, d, h, tr, url, hash]) =>
+      `<a class="tile" data-tr="${tr}" data-h="${h}" href="${url}${hash}"><span class="top"><span class="n">${n}</span><span class="h">${h} h</span></span>` +
+      `<b>${esc(t)}</b><span class="d">${esc(d)}</span>` +
+      `<span class="tags"><span class="tag ${label[tr][1]}">${label[tr][0]}</span></span></a>`
+    ).join("") + `</div></div>`
+  ).join("");
+
+  const blurb = {
+    all: "Every module in the path. Everyone does the core ten; platform-leaning people add Terraform, and the DS and ML people add the model lifecycle.",
+    core: "What anyone working in a project needs: from Git to running the pipeline day to day.",
+    pf: "The core ten plus Terraform, for whoever will build and change the platform itself.",
+    ds: "The core ten plus the model lifecycle, for the people who train and promote models."
+  };
+  const inTrack = (tr, t) => t === "all" || tr === "core" || tr === t;
+  const buttons = [...document.querySelectorAll(".switch button")];
+  function show(t) {
+    let n = 0, h = 0;
+    document.querySelectorAll(".tile").forEach(el => {
+      const tr = el.dataset.tr, on = inTrack(tr, t);
+      el.classList.toggle("off", !on);
+      el.classList.toggle("on", on && t !== "all");
+      el.classList.toggle("dsm", on && t !== "all" && tr === "ds");
+      if (on) { n++; h += Number(el.dataset.h); }
+    });
+    document.getElementById("tot-n").textContent = n;
+    document.getElementById("tot-h").textContent = h;
+    document.getElementById("who").textContent = blurb[t];
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.track === t)));
+    try { localStorage.setItem("track", t); } catch (e) {}
+  }
+  buttons.forEach(b => b.addEventListener("click", () => show(b.dataset.track)));
+  let start = "all";
+  try { const s = localStorage.getItem("track"); if (s && blurb[s]) start = s; } catch (e) {}
+  show(start);
+}
+</script>
+
+</body>
+</html>

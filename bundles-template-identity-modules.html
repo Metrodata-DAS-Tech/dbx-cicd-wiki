@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bundles, Template and Identity Modules</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: internal session material, read alone or presented
+   IDEA the same engineering datasheet as the other modules; numbered sheets, one exact panel per concept
+   PICTURE one project folder fanning out to four targets: the same code, different catalogs and identities per environment
+   COLOUR white ground, black ink, cobalt for CI-deployed targets and identities, green for personal targets, red for cautions
+   TYPE Space Grotesk 600 + Inter, JetBrains Mono for code
+   LAYOUT cobalt title strip; the fan-out picture full width; modules as stacked sheets */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--mute:light-dark(#4a5062,#a3aac0);--line:light-dark(#d8dcea,#2a3150);--zone:light-dark(#eef2ff,#131a33);--cob:light-dark(#1240e0,#7d98ff);--cobink:light-dark(#ffffff,#0a0d18);--grn:light-dark(#0a7f50,#3ccf8e);--grnz:light-dark(#e6f6ee,#0f2a20);--warn:light-dark(#b3261e,#ff8a80);--warnz:light-dark(#fdecea,#2e1514);--code:light-dark(#f5f6fa,#10142a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:21px;margin-top:36px}
+h4{font-size:17px;margin-top:22px}
+p{margin:12px 0}
+a{color:var(--cob)}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;margin:14px 0}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+.read{max-width:820px}
+.strip{background:var(--cob);color:var(--cobink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.strip p{max-width:760px;font-size:18px;margin:14px 0 0}
+.strip .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:15px;opacity:.92}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .wrap{display:flex;gap:4px 22px;flex-wrap:wrap;padding-block:10px;font-size:15px;font-weight:500}
+nav a{text-decoration:none;color:var(--ink);white-space:nowrap}
+nav a:hover{color:var(--cob)}
+.mod{border-top:1px solid var(--line)}
+.modhead{display:grid;gap:18px;align-items:end}
+@media(min-width:800px){.modhead{grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr)}}
+.num{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(64px,9vw,104px);line-height:.85;color:var(--cob)}
+.glance{border:1px solid var(--line);border-radius:6px;padding:12px 16px;font-size:15px;display:grid;gap:4px}
+.glance b{font-weight:600}
+.fan{display:grid;gap:14px;margin-top:24px;align-items:stretch}
+@media(min-width:900px){.fan{grid-template-columns:minmax(0,.9fr) minmax(0,2.1fr)}}
+.src{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;font-size:15px;display:flex;flex-direction:column;gap:6px}
+.src b{font-family:"Space Grotesk",sans-serif;font-size:19px}
+.src pre{margin:6px 0 0;font-size:13px}
+.tgts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(12em,1fr))}
+.tgt{border:1px solid var(--line);border-top:5px solid var(--grn);border-radius:6px;padding:12px 14px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.tgt.ci{border-top-color:var(--cob);background:var(--zone)}
+.tgt b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+.tgt .k{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.cols{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr))}
+.term{display:grid;grid-template-columns:minmax(7.5em,max-content) minmax(0,1fr);gap:6px 16px;font-size:15px;margin:12px 0}
+.term dt{font-weight:600}
+.term dd{margin:0}
+.note{border-left:4px solid var(--warn);background:var(--warnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.ok{border-left:4px solid var(--grn);background:var(--grnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.info{border-left:4px solid var(--cob);background:var(--zone);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+ol.steps{padding-left:22px}
+ol.steps>li{margin:10px 0;padding-left:4px}
+.check li{margin:6px 0}
+.chain{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));margin:18px 0}
+.chain div{border:1px solid var(--line);border-top:4px solid var(--cob);border-radius:6px;padding:10px 12px;font-size:14px;background:var(--zone)}
+.chain b{display:block;font-family:"Space Grotesk",sans-serif;font-size:16px}
+.ids{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));margin:18px 0}
+.id{border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:15px}
+.id b{font-family:"Space Grotesk",sans-serif;font-size:19px;display:block;margin-bottom:4px}
+.id .eg{color:var(--mute);font-size:14px}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.st thead{display:none}.st tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.st td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.st td::before{content:attr(data-l);color:var(--mute);font-weight:600}.term{grid-template-columns:minmax(0,1fr)}.term dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="wrap">
+    <h1>Bundles, our template, and identities</h1>
+    <p>Session material for modules 4 to 6 of the CI/CD learning path: packaging a job as a Databricks Asset Bundle, starting a project from our template, and who a deploy or a job actually runs as.</p>
+    <div class="meta"><span>For everyone</span><span>About 2 hours each</span><span>Exercises in the MII sandbox (SIT and prod workspaces)</span></div>
+  </div>
+</header>
+
+<nav><div class="wrap"><a href="#m4">4. Asset Bundles</a><a href="#m5">5. Our template</a><a href="#m6">6. Users, groups, service principals</a></div></nav>
+
+<section class="band">
+  <div class="wrap">
+    <h2>One project folder, four places it runs</h2>
+    <p class="read">A bundle describes a project once. Each target says where it goes, which catalogs it uses and who it runs as. Module 4 is how that works, module 5 is how our template sets it up, and module 6 is the identities in the bottom row.</p>
+    <div class="fan">
+      <div class="src">
+        <b>One project</b>
+        <span>Code, job definitions and settings, in one Git repo</span>
+<pre><code>databricks.yml
+resources/transform_job.yml
+src/&lt;package&gt;/…
+pyproject.toml</code></pre>
+      </div>
+      <div class="tgts">
+        <div class="tgt"><b>dev</b><span>Development mode, your folder</span><span class="k">Reads synthetic data</span><span class="k">Runs as you</span></div>
+        <div class="tgt"><b>exp</b><span>Development mode, your schema</span><span class="k">Reads prod data, read-only: where you test</span><span class="k">Runs as you</span></div>
+        <div class="tgt ci"><b>SIT</b><span>Production mode, shared</span><span class="k">Checkpoint only, no prod data</span><span class="k">Deployed by the SIT deploy SP</span></div>
+        <div class="tgt ci"><b>prod</b><span>Production mode, shared</span><span class="k">Reads prod data</span><span class="k">Runs as the prod deploy SP</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== MODULE 4 ============================== -->
+<section class="band mod" id="m4">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">4</div>
+      <h2>Databricks Asset Bundles</h2>
+      <div class="glance"><span><b>For</b> everyone</span><span><b>Time</b> about 2 hours</span><span><b>You'll be able to</b> write a small bundle, deploy and run it, and change it per environment</span></div>
+    </div>
+
+    <div class="cols" style="margin-top:28px">
+      <div>
+        <h3 style="margin-top:0">The idea</h3>
+        <p>Instead of clicking a job together in the UI, you write it down in YAML next to the code. One command, <code>databricks bundle deploy</code>, builds the code, uploads it, and creates or updates the jobs to match the YAML. Run it again and nothing changes unless the YAML did.</p>
+        <p>Because the description lives in Git, a job's settings get the same review, history and rollback as its code.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Words you'll see</h3>
+        <dl class="term">
+          <dt><code>databricks.yml</code></dt><dd>The bundle's main file, at the root of the project</dd>
+          <dt>Resource</dt><dd>Something the bundle creates: a job, a pipeline, an experiment</dd>
+          <dt>Target</dt><dd>An environment to deploy to, with its own settings</dd>
+          <dt>Variable</dt><dd>A value that can differ per target, used as <code>${var.name}</code></dd>
+          <dt>Artifact</dt><dd>Something built on deploy, for us the Python wheel</dd>
+          <dt>Mode</dt><dd><code>development</code> (personal) or <code>production</code> (shared)</dd>
+        </dl>
+      </div>
+    </div>
+
+    <h3>Anatomy of <code>databricks.yml</code></h3>
+<pre><code>bundle:
+  name: hello_bundle
+
+variables:
+  greeting:
+    description: What the job says
+    default: hello
+
+resources:
+  jobs:
+    hello:
+      name: hello_${bundle.target}
+      parameters:
+        - name: run_date
+          default: "{{job.start_time.iso_date}}"   # filled in by Databricks at run time
+      tasks:
+        - task_key: say
+          spark_python_task:
+            python_file: ./hello.py
+            parameters: ["${var.greeting}", "{{job.parameters.run_date}}"]
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"              # serverless
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://&lt;sandbox-sit-workspace&gt;
+  loud:
+    mode: development
+    workspace:
+      host: https://&lt;sandbox-sit-workspace&gt;
+    variables:
+      greeting: HELLO</code></pre>
+    <div class="info"><b>Two kinds of placeholders.</b> <code>${…}</code> is filled in by the CLI <b>when you deploy</b>, from the target and variables. <code>{{…}}</code> is left as written and filled in by Databricks <b>each time the job runs</b>, such as today's date. Use <code>${…}</code> for "which environment" and <code>{{…}}</code> for "which run".</div>
+
+    <h3>The commands</h3>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Command"><code>bundle validate -t dev</code></td><td data-l="Does">Merges the target into the config, fills in <code>${…}</code>, and checks everything without touching the workspace. Add <code>-o json</code> to see the result</td></tr>
+        <tr><td data-l="Command"><code>bundle deploy -t dev</code></td><td data-l="Does">Builds, uploads, and creates, updates or deletes resources to match</td></tr>
+        <tr><td data-l="Command"><code>bundle run -t dev hello</code></td><td data-l="Does">Starts a job by its key and follows it to the end. <code>--params run_date=…</code> overrides a parameter</td></tr>
+        <tr><td data-l="Command"><code>bundle summary -t dev</code></td><td data-l="Does">Lists what's deployed, with links</td></tr>
+        <tr><td data-l="Command"><code>bundle destroy -t dev</code></td><td data-l="Does">Deletes everything the bundle created in that target, including schemas and volumes it owns</td></tr>
+        <tr><td data-l="Command"><code>bundle generate job --existing-job-id …</code></td><td data-l="Does">Writes YAML for a job that was made in the UI, to bring it under the bundle</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Development mode vs production mode</h3>
+    <div class="scroll"><table class="st">
+      <thead><tr><th></th><th>development</th><th>production</th></tr></thead>
+      <tbody>
+        <tr><td data-l="">Where files go</td><td data-l="development">Your own workspace folder</td><td data-l="production">A shared path, for us <code>/Workspace/Shared/.bundle/&lt;name&gt;/&lt;target&gt;</code></td></tr>
+        <tr><td data-l="">Job names</td><td data-l="development">Prefixed with <code>[dev yourname]</code></td><td data-l="production">As written</td></tr>
+        <tr><td data-l="">Schedules</td><td data-l="development">Paused</td><td data-l="production">As written</td></tr>
+        <tr><td data-l="">Runs as</td><td data-l="development">You</td><td data-l="production">The identity that deployed it (for us the deploy service principal), or <code>run_as</code></td></tr>
+        <tr><td data-l="">Used for</td><td data-l="development">dev and exp</td><td data-l="production">SIT and prod, deployed only by CI</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Behind <code>bundle deploy</code></h3>
+    <ol class="steps read">
+      <li>Merge the target's settings over the top-level ones, fill in <code>${…}</code>, and validate.</li>
+      <li>Build the artifacts. Our wheel gets a unique version on every deploy, so compute never reuses a stale cached copy.</li>
+      <li>Take a lock in the target's folder in the workspace, so two deploys can't run at once.</li>
+      <li>Upload the files.</li>
+      <li>Compare the resources in the YAML with the deployment state stored in that same folder, and create, update or delete jobs to match.</li>
+      <li>Save the new state and release the lock.</li>
+    </ol>
+    <div class="note"><b>The state lives in the workspace folder.</b> If someone deletes that <code>.bundle</code> folder, the bundle forgets its jobs and the next deploy creates duplicates. And a job removed from the YAML is deleted on the next deploy.</div>
+
+    <h3>Hands-on in the sandbox</h3>
+    <p class="read">Use the sandbox SIT workspace with your own login: development mode only touches your own folder. Install the Databricks CLI (v1.20 or later) and run <code>databricks auth login --host &lt;url&gt; --profile sbx</code> once.</p>
+    <ol class="steps read">
+      <li>Make a folder with the <code>databricks.yml</code> above and a <code>hello.py</code>: <code>import sys; print(f"{sys.argv[1]} on {sys.argv[2]}")</code>.</li>
+      <li><code>databricks bundle validate -p sbx</code>, then the same with <code>-o json</code>. Find where <code>${bundle.target}</code> and <code>${var.greeting}</code> were filled in, and see that <code>{{job.start_time.iso_date}}</code> wasn't.</li>
+      <li><code>databricks bundle deploy -p sbx</code>. Find the job in the UI: note the prefix, the paused state and the folder.</li>
+      <li><code>databricks bundle run hello -p sbx</code>, then again with <code>--params run_date=2026-01-01</code>.</li>
+      <li>Deploy and run with <code>-t loud</code>. Two jobs now exist; explain why.</li>
+      <li>Change the greeting's default, deploy, and confirm the job was updated, not duplicated. Then rename the job key from <code>hello</code> to <code>greet</code> and deploy: what happened to the old job?</li>
+      <li><code>databricks bundle destroy</code> for both targets.</li>
+    </ol>
+
+    <h3>Check yourself</h3>
+    <ul class="check read">
+      <li>What's the difference between <code>${var.x}</code> and <code>{{job.parameters.x}}</code>?</li>
+      <li>Name three things that change between development and production mode.</li>
+      <li>Someone changed a job in the UI. What happens at the next deploy?</li>
+      <li>Why is deleting the <code>.bundle</code> folder a bad idea?</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== MODULE 5 ============================== -->
+<section class="band mod" id="m5">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">5</div>
+      <h2>Our project template</h2>
+      <div class="glance"><span><b>For</b> everyone</span><span><b>Time</b> about 2 hours</span><span><b>You'll be able to</b> start a project the standard way, put logic and settings in the right place, and run it on your own copy</span></div>
+    </div>
+
+    <h3>Why a template</h3>
+    <p class="read">Every project gets the same layout, Makefile, checks, environments and pipeline. Anyone in the team can open any project and find their way, and the CI component works for all of them without changes. A new project takes minutes instead of days.</p>
+
+    <h3>Generating a project</h3>
+<pre><code>uv tool install git+ssh://&lt;repo&gt;/me-dbx-sm-job-cookiecutter.git@v0.1.0
+dbx-job-cookiecutter --list               # modeling, data-pipeline
+dbx-job-cookiecutter data-pipeline        # asks the questions below</code></pre>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Question</th><th>What it sets</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Question">Project name, slug</td><td data-l="Sets">The repo, bundle and Python package names</td></tr>
+        <tr><td data-l="Question">Jobs compute</td><td data-l="Sets">Serverless, or a classic job cluster per cloud</td></tr>
+        <tr><td data-l="Question">dev, exp, SIT, prod catalogs</td><td data-l="Sets">Where each target reads and writes</td></tr>
+        <tr><td data-l="Question">Prod run-as service principal</td><td data-l="Sets">Blank means the CI deploy service principal (module 6)</td></tr>
+        <tr><td data-l="Question">Team group</td><td data-l="Sets">The group that can view and run the SIT jobs</td></tr>
+        <tr><td data-l="Question">Prod operators group</td><td data-l="Sets">The group that can view and trigger prod runs, nothing more</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Where things go</h3>
+    <div class="cols">
+<pre><code>src/&lt;package&gt;/
+  transformations/   business logic: DataFrame -&gt; DataFrame
+  tasks/             one thin entry point per Databricks task
+  conf/base.yml      business settings, shipped in the wheel
+  common/            start-up, config, Spark, logging, Delta helpers
+  reference/         small static files, shipped in the wheel
+resources/           job definitions (bundle YAML)
+tests/               structure and logic tests
+databricks.yml       targets and variables
+Makefile             every command you need
+.gitlab-ci.yml       one include of the CI component</code></pre>
+      <div>
+        <ul>
+          <li><b>Logic</b> goes in <code>transformations/</code> as plain functions, so it can be tested and moved between tasks without change.</li>
+          <li><b>Tasks</b> in <code>tasks/</code> only start up, call the logic and write the result. Each is registered as a console script in <code>pyproject.toml</code>.</li>
+          <li><b>Business settings</b> (table names, sources, thresholds) go in <code>conf/base.yml</code>. They're the same in every environment.</li>
+          <li><b>Environment values</b> (catalog, source catalog, schema, run date) come from the target, as task arguments. Never hard-code a catalog.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>How a value travels from target to table</h3>
+    <div class="chain">
+      <div><b>Target</b><code>catalog</code>, <code>source_catalog</code>, <code>schema</code> in <code>databricks.yml</code></div>
+      <div><b>Job task</b>Passed as <code>--catalog</code>, <code>--source-catalog</code>, <code>--schema</code>, <code>--run-date</code></div>
+      <div><b>RunContext</b><code>init_task</code> parses them into <code>env.ctx</code></div>
+      <div><b>Names</b><code>ctx.source("sales.orders")</code> and <code>ctx.qualified("output")</code> add the right catalog</div>
+      <div><b>Write</b><code>write_run</code> replaces only that run date's rows, so re-runs are safe</div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <h3 style="margin-top:0">The Makefile</h3>
+        <div class="scroll"><table class="st">
+          <thead><tr><th>Command</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Command"><code>make init</code></td><td data-l="Does">Install Python and dependencies, install the pre-commit hooks</td></tr>
+            <tr><td data-l="Command"><code>make test</code>, <code>make lint</code>, <code>make format</code></td><td data-l="Does">Tests, checks, automatic fixes</td></tr>
+            <tr><td data-l="Command"><code>make deploy</code> (<code>T=exp</code>)</td><td data-l="Does">Deploy your own copy to dev (or exp)</td></tr>
+            <tr><td data-l="Command"><code>make run RUN_DATE=…</code></td><td data-l="Does">Run the job, optionally for a given date</td></tr>
+            <tr><td data-l="Command"><code>make exp-init</code></td><td data-l="Does">Once: create your exp schema and volume</td></tr>
+            <tr><td data-l="Command"><code>make help</code></td><td data-l="Does">List everything</td></tr>
+          </tbody>
+        </table></div>
+        <p style="font-size:15px">Asking for <code>T=sit</code> or <code>T=prod</code> is refused: only CI deploys those.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">On every commit</h3>
+        <p>The pre-commit hooks run <code>ruff check --fix</code>, <code>ruff format</code>, and, when <code>databricks.yml</code>, <code>pyproject.toml</code> or <code>resources/</code> change, <code>bundle validate -t dev</code>. A hook that fixes files stops the commit: look at the fixes, <code>git add</code> them, and commit again.</p>
+        <h3>The modeling template</h3>
+        <p>It adds a training job (features, train, promote) and an inference job that loads the model with the <code>@champion</code> alias. Promotion compares the new model with the current champion using the rule in <code>conf/training.yml</code>, and <code>auto_promote: false</code> on a target makes it a human decision there.</p>
+      </div>
+    </div>
+
+    <h3>Hands-on in the sandbox</h3>
+    <p class="read">You'll build a small daily summary from the <code>samples.nyctaxi.trips</code> table that every workspace has, using your <code>sbx</code> profile from module 4 as the <code>dev</code> profile.</p>
+    <ol class="steps read">
+      <li>Generate a project with <code>dbx-job-cookiecutter data-pipeline</code>, using <code>cat_lab</code> (from the lead) as the dev catalog. Then <code>git init</code> and <code>make init</code>.</li>
+      <li>In <code>databricks.yml</code>, set the dev target's <code>source_catalog</code> to <code>samples</code> and its <code>schema</code> to your pair's schema.</li>
+      <li>In <code>conf/base.yml</code>, under <code>tasks.transform.sources</code>, add <code>trips: nyctaxi.trips</code>, and set the output table name to <code>daily_trips</code>.</li>
+      <li>Implement the stub in <code>transformations/transform.py</code>:
+<pre><code>from pyspark.sql import functions as F
+
+def transform(spark, ctx, config):
+    trips = spark.table(ctx.source(config["sources"]["trips"]))
+    return (
+        trips.where(F.to_date("tpep_pickup_datetime") == F.lit(ctx.run_date))
+        .groupBy("pickup_zip")
+        .agg(F.count("*").alias("trips"), F.round(F.sum("fare_amount"), 2).alias("fares"))
+    )</code></pre></li>
+      <li><code>make test</code> and <code>make lint</code>, then commit and watch the hooks.</li>
+      <li><code>make deploy</code>, then <code>make run RUN_DATE=2016-02-14</code>. Query the output table and find the <code>run_date</code> column.</li>
+      <li>Run the same date again and check the row count didn't double. Then run <code>2016-02-15</code> and see both dates side by side.</li>
+      <li>Try <code>make deploy T=sit</code> and read the message.</li>
+    </ol>
+
+    <h3>Check yourself</h3>
+    <ul class="check read">
+      <li>Where does a table name go, and where does a catalog name go? Why the difference?</li>
+      <li>How does the same code read synthetic data in dev and real data in prod?</li>
+      <li>Why is it safe to run the same date twice?</li>
+      <li>You need a second task that reads the first one's output. What do you add, and where?</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== MODULE 6 ============================== -->
+<section class="band mod" id="m6">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">6</div>
+      <h2>Users, groups, service principals</h2>
+      <div class="glance"><span><b>For</b> everyone</span><span><b>Time</b> about 1.5 hours</span><span><b>You'll be able to</b> say who a deploy and a job run as, and why our pipeline uses a service principal instead of a person</span></div>
+    </div>
+
+    <h3>Three kinds of identity</h3>
+    <div class="ids">
+      <div class="id"><b>User</b>A person, signing in through the company's single sign-on.<div class="eg">Comes and goes with the person's job.</div></div>
+      <div class="id"><b>Group</b>A set of users and service principals that get the same access.<div class="eg">Often synced from the company directory. Grant to groups, not people.</div></div>
+      <div class="id"><b>Service principal</b>An identity for automation, with no password and no person behind it. Known by its application ID.<div class="eg">Signs in with an OAuth secret, or better, through OIDC (module 7).</div></div>
+    </div>
+    <p class="read">Identities live in the Databricks <b>account</b> and are assigned to the workspaces they need. What an identity can do is then decided in three separate places:</p>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Where</th><th>Controls</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Where">Workspace entitlements</td><td data-l="Controls">What kind of user they are in a workspace</td><td data-l="Examples">Workspace access, SQL access, creating clusters</td></tr>
+        <tr><td data-l="Where">Object permissions</td><td data-l="Controls">Jobs, folders, notebooks, experiments</td><td data-l="Examples">On jobs: view, manage runs, manage, owner</td></tr>
+        <tr><td data-l="Where">Unity Catalog grants</td><td data-l="Controls">Data and models</td><td data-l="Examples"><code>USE CATALOG</code>, <code>SELECT</code>, <code>MODIFY</code> (module 8)</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Who does a job run as?</h3>
+    <div class="cols">
+      <div>
+        <p>Every job has an <b>owner</b> and a <b>run-as</b> identity. The run-as identity is what Unity Catalog checks when the job reads or writes data. Who pressed "Run now" doesn't matter.</p>
+        <p>In production mode, the job runs as the identity that deployed it, which for us is the environment's deploy service principal, unless the target sets <code>run_as</code>. Setting a job to run as a service principal needs the "Service principal: User" role on it, so nobody can borrow a service principal's access just by naming it.</p>
+      </div>
+      <div class="note"><b>Why "it works in my notebook" doesn't mean it works in the job.</b> In your notebook, the code runs as you, with your access. In SIT and prod, the same code runs as a service principal with only the grants it was given. Test access the way the job will run.</div>
+    </div>
+
+    <h3>Why the pipeline deploys as a service principal</h3>
+    <ul class="read">
+      <li><b>People change roles and leave.</b> A job owned by a person breaks or becomes unowned when they go.</li>
+      <li><b>Least access.</b> The deploy service principal can reach its own environment and nothing else. People keep their own access separate.</li>
+      <li><b>CI-only is enforced.</b> Only the deploy service principals can write to the shared bundle folder in SIT and prod, so a person can't deploy there even by accident.</li>
+      <li><b>A clear trail.</b> Everything in SIT and prod was put there by one identity, through a pipeline that's linked to a commit.</li>
+    </ul>
+
+    <h3>In our setup</h3>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Identity</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Identity">You</td><td data-l="Does">Deploy and run your own copies in dev and exp. View SIT. In prod, nothing unless you're an operator</td></tr>
+        <tr><td data-l="Identity">SIT deploy service principal</td><td data-l="Does">Deploys every project to SIT from GitLab and owns the SIT jobs. SIT is a checkpoint, so they aren't run as tests</td></tr>
+        <tr><td data-l="Identity">Prod deploy service principal</td><td data-l="Does">The same in prod. Only used by the manual prod job</td></tr>
+        <tr><td data-l="Identity">Team group</td><td data-l="Does">View and run the SIT jobs</td></tr>
+        <tr><td data-l="Identity">Prod operators group</td><td data-l="Does">View logs and trigger, repair or cancel prod runs. Can't change or deploy jobs</td></tr>
+      </tbody>
+    </table></div>
+    <div class="info"><b>Two ways a service principal signs in.</b> An <b>OAuth secret</b> (client ID plus secret) works anywhere but is a secret to store, protect and rotate. Use it only for one-off tasks, keep it short-lived, and revoke it afterwards. <b>OIDC federation</b> (module 7) needs no stored secret at all, which is why the pipeline uses it.</div>
+
+    <h3>Hands-on in the sandbox</h3>
+    <p class="read">Use the job from module 5. The lead gives each pair a service principal and the "Service principal: User" role on it.</p>
+    <ol class="steps read">
+      <li><code>databricks current-user me -p sbx</code>: find your user name and your groups. In the workspace settings, find your pair's service principal and its application ID.</li>
+      <li>On the job page, check its owner and its run-as identity. Run it and check who owns the output table in Catalog Explorer.</li>
+      <li>Add <code>run_as: {service_principal_name: &lt;application-id&gt;}</code> to your dev target, deploy and run. It fails: read the error and say which grant is missing (the service principal can't read <code>samples</code> or write <code>cat_lab</code> yet).</li>
+      <li>The lead grants the service principal what it needs. Run again and check the owner of a newly created table.</li>
+      <li>Give your pair "Can view" on your job, then "Can manage run". Have them try to run it, then to edit it, and note what each level allows.</li>
+      <li><b>Demo by the lead:</b> create a short-lived OAuth secret for a service principal, sign in with <code>DATABRICKS_CLIENT_ID</code> and <code>DATABRICKS_CLIENT_SECRET</code>, run <code>databricks current-user me</code>, revoke the secret, and show the same command failing.</li>
+    </ol>
+
+    <h3>Check yourself</h3>
+    <ul class="check read">
+      <li>What's the difference between a job's owner, its run-as identity, and the person who clicked "Run now"?</li>
+      <li>Why can't anyone set a job to run as any service principal they like?</li>
+      <li>Give two reasons the pipeline deploys as a service principal instead of a maintainer.</li>
+      <li>A job works in your notebook but fails in SIT with "permission denied". What's the first thing you check?</li>
+      <li>Why do we prefer OIDC over an OAuth secret for the pipeline?</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Names, catalogs and URLs are placeholders. Part of the CI/CD learning path, after modules 1 to 3 (foundations) and before module 7 (OIDC).</p>
+  </div>
+</footer>
+
+</body>
+</html>

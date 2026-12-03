@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Running CI/CD Day to Day</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: internal session material, read alone or presented
+   IDEA the same engineering datasheet as modules 7 to 12; here a triage board, like a fault-finding chart in a service manual
+   PICTURE two fault-finding columns side by side: a red pipeline in GitLab, a failed run in Databricks, stage by stage
+   COLOUR white ground, black ink, cobalt for GitLab-side, green for Databricks-side, red for stops
+   TYPE Space Grotesk 600 + Inter, JetBrains Mono for code
+   LAYOUT cobalt title strip; the two triage columns side by side on a laptop, stacked on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--mute:light-dark(#4a5062,#a3aac0);--line:light-dark(#d8dcea,#2a3150);--zone:light-dark(#eef2ff,#131a33);--cob:light-dark(#1240e0,#7d98ff);--cobink:light-dark(#ffffff,#0a0d18);--grn:light-dark(#0a7f50,#3ccf8e);--grnz:light-dark(#e6f6ee,#0f2a20);--warn:light-dark(#b3261e,#ff8a80);--warnz:light-dark(#fdecea,#2e1514);--code:light-dark(#f5f6fa,#10142a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:21px;margin-top:36px}
+h4{font-size:17px;margin-top:22px}
+p{margin:12px 0}
+a{color:var(--cob)}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;margin:14px 0}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.read{max-width:820px}
+.strip{background:var(--cob);color:var(--cobink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.strip p{max-width:760px;font-size:18px;margin:14px 0 0}
+.strip .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:15px;opacity:.92}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .wrap{display:flex;gap:4px 22px;flex-wrap:wrap;padding-block:10px;font-size:15px;font-weight:500}
+nav a{text-decoration:none;color:var(--ink);white-space:nowrap}
+nav a:hover{color:var(--cob)}
+.modhead{display:grid;gap:18px;align-items:end}
+@media(min-width:800px){.modhead{grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr)}}
+.num{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(64px,9vw,104px);line-height:.85;color:var(--cob)}
+.glance{border:1px solid var(--line);border-radius:6px;padding:12px 16px;font-size:15px;display:grid;gap:4px}
+.glance b{font-weight:600}
+.board{display:grid;gap:22px;margin-top:28px}
+@media(min-width:960px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.col{border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.colhead{background:var(--cob);color:var(--cobink);padding:12px 16px}
+.col.dbx .colhead{background:var(--grn)}
+.colhead b{font-family:"Space Grotesk",sans-serif;font-size:20px;display:block}
+.colhead span{font-size:14px;opacity:.95}
+.row{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line);font-size:15px}
+.row:first-of-type{border-top:0}
+.row .n{font:700 20px "Space Grotesk",sans-serif;color:var(--cob);line-height:1.2}
+.col.dbx .row .n{color:var(--grn)}
+.row b{font-family:"Space Grotesk",sans-serif;font-size:17px;font-weight:600}
+.row .look{color:var(--mute);font-size:14px}
+.first{border-left:4px solid var(--warn);background:var(--warnz);padding:12px 16px;border-radius:0 6px 6px 0;margin-top:22px;font-size:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.cols{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr))}
+.note{border-left:4px solid var(--warn);background:var(--warnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.ok{border-left:4px solid var(--grn);background:var(--grnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.info{border-left:4px solid var(--cob);background:var(--zone);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+ol.steps{padding-left:22px}
+ol.steps>li{margin:10px 0;padding-left:4px}
+.check li{margin:6px 0}
+.sec{border-top:1px solid var(--line)}
+.flow{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));margin:18px 0}
+.flow div{border:1px solid var(--line);border-top:4px solid var(--cob);border-radius:6px;padding:10px 12px;font-size:15px;background:var(--zone)}
+.flow b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px}
+.rhythm{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));margin-top:14px}
+.rhythm div{border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:15px}
+.rhythm h4{margin:0 0 6px}
+.rhythm ul{padding-left:18px;margin:6px 0}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.st thead{display:none}.st tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.st td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.st td::before{content:attr(data-l);color:var(--mute);font-weight:600}}
+</style>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="wrap">
+    <h1>Running it day to day</h1>
+    <p>Session material for module 13 of the CI/CD learning path: finding why a pipeline or a job failed, fixing it without a side door, re-running dates safely, and the routines and runbooks that keep it calm.</p>
+    <div class="meta"><span>For everyone</span><span>About 2.5 hours, after module 12</span><span>Exercises in the MII sandbox: break things on purpose, then fix them</span></div>
+  </div>
+</header>
+
+<nav><div class="wrap"><a href="#triage">Where did it fail?</a><a href="#pipeline">Red pipeline</a><a href="#run">Failed run</a><a href="#watch">Watching</a><a href="#incident">Incidents</a><a href="#runbooks">Runbooks and routines</a><a href="#lab">Hands-on</a><a href="#check">Check yourself</a></div></nav>
+
+<section class="band" id="triage">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">13</div>
+      <h2>First question: did it fail before the deploy, or after it?</h2>
+      <div class="glance"><span><b>For</b> everyone</span><span><b>Time</b> about 2.5 hours</span><span><b>You'll be able to</b> fix a red pipeline or a failed run without help, re-run dates safely, and write the runbook entry for it</span></div>
+    </div>
+
+    <div class="board">
+      <div class="col">
+        <div class="colhead"><b>Red pipeline in GitLab</b><span>Nothing changed in Databricks yet, or the deploy itself failed. Fixed through a merge request.</span></div>
+        <div class="row"><span class="n">1</span><div><b>Pipeline didn't start, or a job stays pending</b><div class="look">Component not found or not readable; no runner picked it up</div></div></div>
+        <div class="row"><span class="n">2</span><div><b>dbx-lint or dbx-build</b><div class="look">Ruff errors, or <code>uv.lock</code> out of date with <code>pyproject.toml</code></div></div></div>
+        <div class="row"><span class="n">3</span><div><b>Deploy job, before "Signed in as"</b><div class="look">CLI download, or sign-in (module 7)</div></div></div>
+        <div class="row"><span class="n">4</span><div><b>At <code>bundle validate</code></b><div class="look">YAML, a variable without a value, an unknown resource</div></div></div>
+        <div class="row"><span class="n">5</span><div><b>At <code>bundle deploy</code></b><div class="look">Permissions on the workspace or catalog (module 8), the deploy lock</div></div></div>
+        <div class="row"><span class="n">6</span><div><b>Prod job stops on purpose</b><div class="look">"Already released", or refused as outdated (module 12)</div></div></div>
+      </div>
+      <div class="col dbx">
+        <div class="colhead"><b>Failed run in Databricks</b><span>The deploy worked; the job failed when it ran. Look at the run page, then decide.</span></div>
+        <div class="row"><span class="n">1</span><div><b>Never got to your code</b><div class="look">Serverless environment couldn't install the wheel or a dependency</div></div></div>
+        <div class="row"><span class="n">2</span><div><b><code>PERMISSION_DENIED</code></b><div class="look">The run-as service principal lacks a grant or a secret permission (module 8)</div></div></div>
+        <div class="row"><span class="n">3</span><div><b>Table or column not found</b><div class="look">A source table was renamed or changed upstream</div></div></div>
+        <div class="row"><span class="n">4</span><div><b>A stack trace in our package</b><div class="look">A code bug: fix through the route, then re-run the date</div></div></div>
+        <div class="row"><span class="n">5</span><div><b>Inference can't load <code>@champion</code></b><div class="look">No model trained yet in this environment: run training first</div></div></div>
+        <div class="row"><span class="n">6</span><div><b>Timed out or ran far longer</b><div class="look">More data than usual, a skewed join, or a stuck source</div></div></div>
+      </div>
+    </div>
+    <div class="first"><b>Read the log from the top, not the bottom.</b> The last lines are usually the consequence. The first error, and the line just before it, are usually the cause.</div>
+  </div>
+</section>
+
+<section class="band sec" id="pipeline">
+  <div class="wrap">
+    <h2>A red pipeline: the usual causes</h2>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>What you see</th><th>Cause</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td data-l="You see">"component not found" or no access, when the pipeline is created</td><td data-l="Cause">Wrong version after <code>@</code>, or the project can't read the component project</td><td data-l="Fix">Use a released version; ask the component owners for access</td></tr>
+        <tr><td data-l="You see">Job stuck in "pending"</td><td data-l="Cause">No runner available for the job</td><td data-l="Fix">Ask whoever runs the runners</td></tr>
+        <tr><td data-l="You see"><code>uv sync --locked</code> fails in <code>dbx-lint</code></td><td data-l="Cause">A dependency changed in <code>pyproject.toml</code> without updating <code>uv.lock</code></td><td data-l="Fix"><code>make lock</code>, commit <code>uv.lock</code></td></tr>
+        <tr><td data-l="You see">Ruff errors in <code>dbx-lint</code></td><td data-l="Cause">The commit skipped the hooks (<code>--no-verify</code>) or they weren't installed</td><td data-l="Fix"><code>make format</code>; <code>make init</code> to install the hooks</td></tr>
+        <tr><td data-l="You see">The CLI download fails at the start of a deploy job</td><td data-l="Cause">The component downloads the Databricks CLI from GitHub; the runner can't reach the internet</td><td data-l="Fix">A team CI image with the CLI built in (an open decision)</td></tr>
+        <tr><td data-l="You see">"… is empty for target sit"</td><td data-l="Cause">A group variable such as <code>DATABRICKS_CLIENT_ID_SIT</code> is missing, or not given to this branch because it's protected</td><td data-l="Fix">Check the group variables; deploys only run on <code>main</code></td></tr>
+        <tr><td data-l="You see">Token exchange refused (issuer, audience, subject)</td><td data-l="Cause">Module 7: wrong audience, project moved or renamed, missing federation policy</td><td data-l="Fix">Ask a Databricks admin to check the policy against the token's claims</td></tr>
+        <tr><td data-l="You see">Sign-in broken for <b>every</b> project at once</td><td data-l="Cause">GitLab rotated its signing key and the policies use pasted keys (<code>jwks_json</code>), or GitLab's URL changed</td><td data-l="Fix">Update the federation policies; this is a platform incident, not a project one</td></tr>
+        <tr><td data-l="You see"><code>bundle validate</code>: a variable has no value, or a reference can't be resolved</td><td data-l="Cause">A typo in <code>${var.…}</code>, or a target missing a value (a leftover <code>TODO_…</code>)</td><td data-l="Fix">Run <code>make validate</code> locally against dev to see the same error</td></tr>
+        <tr><td data-l="You see"><code>bundle deploy</code>: permission denied</td><td data-l="Cause">The deploy service principal can't create the schema, write the volume, or use the cluster policy</td><td data-l="Fix">Ask for the grant named in the error (module 8)</td></tr>
+        <tr><td data-l="You see"><code>bundle deploy</code>: deployment is locked</td><td data-l="Cause">A cancelled deploy left its lock behind</td><td data-l="Fix">Ask the component owners. Don't deploy by hand to get around it</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band sec" id="run">
+  <div class="wrap">
+    <h2>A failed run: repair, re-run, or backfill</h2>
+    <div class="cols">
+      <div>
+        <p>Open the run page in the workspace, click the red task, and read its output and logs. The run page also shows the <b>parameters</b>, including <code>run_date</code>, and who it ran as.</p>
+        <p>Every job in our templates takes a <code>run_date</code> parameter and writes its output keyed by that date. Running the same date twice replaces that date's rows instead of adding duplicates. That's what makes every re-run below safe.</p>
+      </div>
+      <div class="scroll"><table class="st">
+        <thead><tr><th>Action</th><th>When</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Action"><b>Repair run</b></td><td data-l="When">A temporary problem (a source was late, a hiccup), in a job with several tasks</td><td data-l="How">"Repair run" on the run page re-runs only the failed tasks and those after them, with the same parameters</td></tr>
+          <tr><td data-l="Action"><b>Re-run a date</b></td><td data-l="When">After a fix is released, or for a single missed day</td><td data-l="How">"Run now with different parameters", <code>run_date</code> = the day. In dev or exp: <code>make run RUN_DATE=2026-12-01</code></td></tr>
+          <tr><td data-l="Action"><b>Backfill</b></td><td data-l="When">Several days were missed or wrong</td><td data-l="How">One run per date, oldest first, one at a time unless the job is known to be safe in parallel</td></tr>
+          <tr><td data-l="Action"><b>Fix the code</b></td><td data-l="When">The stack trace points into our package</td><td data-l="How">Merge request, SIT checkpoint, prod release (module 12), then re-run the failed dates</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="info"><b>Who can do this in prod:</b> the prod operators group can view, run, repair and cancel runs. The runs still execute as the deploy service principal. Nobody can change a job, its schedule or its code in prod by hand.</div>
+    <div class="note"><b>A repair run uses the code that's deployed now.</b> If a fix was released between the failure and the repair, the repair runs the new code. That's usually what you want, but say so in the incident notes.</div>
+  </div>
+</section>
+
+<section class="band sec" id="watch">
+  <div class="wrap">
+    <h2>Watching: find out before the business does</h2>
+    <p class="read">The templates don't set notifications, timeouts or retries yet. These are the fields to add to a job in <code>resources/*.yml</code>. Agree the email group and thresholds with the platform owners first, and set them per target, so SIT failures don't wake anyone up.</p>
+    <div class="cols">
+<pre><code>resources:
+  jobs:
+    transform:
+      name: ${bundle.name}_transform
+      timeout_seconds: 7200             # stop a stuck run after 2 hours
+      email_notifications:
+        on_failure: [${var.alert_email}]   # a group address, set per target
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 3600                  # warn when a run is slower than usual
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: Asia/Jakarta
+        pause_status: ${var.schedule_pause_status}
+      tasks:
+        - task_key: transform
+          max_retries: 1                 # one automatic retry for a hiccup
+          min_retry_interval_millis: 600000
+          # ...</code></pre>
+      <div>
+        <h4 style="margin-top:0">Every failed run in the last day, across all jobs</h4>
+        <p>System tables keep the run history for the whole account. A daily look at this query (or a SQL alert on it) catches failures that nobody was emailed about.</p>
+<pre><code>SELECT j.name, r.run_id, r.period_start_time,
+       r.result_state, r.termination_code
+FROM system.lakeflow.job_run_timeline r
+JOIN (SELECT workspace_id, job_id, name,
+             ROW_NUMBER() OVER (PARTITION BY workspace_id, job_id
+                                ORDER BY change_time DESC) AS rn
+      FROM system.lakeflow.jobs) j
+  ON r.workspace_id = j.workspace_id
+ AND r.job_id = j.job_id AND j.rn = 1
+WHERE r.period_start_time &gt;= current_timestamp() - INTERVAL 1 DAY
+  AND r.result_state IS NOT NULL
+  AND r.result_state &lt;&gt; 'SUCCEEDED'
+ORDER BY r.period_start_time DESC;</code></pre>
+        <p style="font-size:14px;color:var(--mute)">System tables have to be enabled and granted. Check the column names against the current docs before scheduling an alert on it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="incident">
+  <div class="wrap">
+    <h2>When prod is broken: five steps, in order</h2>
+    <div class="flow">
+      <div><b>Notice</b>An alert, the daily query, or a user. Write down the time and what's affected.</div>
+      <div><b>Contain</b>Stop the damage: cancel a run that's writing bad data. Pausing a schedule is a change to the job, so it goes through the pipeline.</div>
+      <div><b>Diagnose</b>Use the triage board above. Before or after the deploy? First error in the log?</div>
+      <div><b>Fix</b>Through the route: merge request, SIT checkpoint, release. If the last release caused it, roll back (module 12).</div>
+      <div><b>Recover and record</b>Re-run the affected dates; restore tables or the champion alias if needed. Add what you learned to the runbook.</div>
+    </div>
+    <div class="note"><b>In a real emergency</b> a workspace admin can pause a schedule by hand. Then the same change must go into Git straight away. Otherwise the next deploy undoes it, because the bundle owns the schedule.</div>
+  </div>
+</section>
+
+<section class="band sec" id="runbooks">
+  <div class="wrap">
+    <h2>Runbooks and routines</h2>
+    <div class="cols">
+      <div>
+        <h3 style="margin-top:0">A runbook per project</h3>
+        <p>A short <code>RUNBOOK.md</code> next to the README, written for the person on call who has never seen the project:</p>
+<pre><code># &lt;project&gt; runbook
+## What it does
+One paragraph: inputs, output tables, who uses them.
+## Schedule and normal behaviour
+When it runs, how long it usually takes, rows per day.
+## Owners
+Project maintainers; business contact.
+## Re-running a date
+Run now with run_date=YYYY-MM-DD. Safe to repeat.
+## Known failures
+| Symptom | Cause | Fix |
+## Rollback
+Revert + version bump (module 12). Tables: RESTORE …
+Model: move @champion back.</code></pre>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Team runbooks to write once</h3>
+        <ul>
+          <li>A red pipeline on <code>main</code></li>
+          <li>A prod job failed overnight</li>
+          <li>Backfilling a range of dates</li>
+          <li>Rolling back a bad release</li>
+          <li>Sign-in broken for every project (federation policies, GitLab keys)</li>
+          <li>A secret was rotated or expired (module 10)</li>
+          <li>Upgrading the component across projects</li>
+          <li>Onboarding a new project</li>
+        </ul>
+        <div class="ok">The best runbook entries come from real failures. Every incident ends by adding or fixing one row.</div>
+      </div>
+    </div>
+
+    <h3>Routines</h3>
+    <div class="rhythm">
+      <div><h4>Daily</h4><ul><li>The failed-runs query, or its alert</li><li>Any red <code>main</code> pipeline is someone's first task</li></ul></div>
+      <div><h4>Weekly</h4><ul><li><code>main</code> pipelines whose prod job nobody pressed: code that's merged but not in prod</li><li>Open merge requests older than a week</li></ul></div>
+      <div><h4>Monthly</h4><ul><li>Component and CLI versions: bump projects that lag behind</li><li>Who is in the maintainer and prod operator groups</li><li>Grants and secret permissions that are no longer needed</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="lab">
+  <div class="wrap">
+    <h2>Hands-on: break it, then fix it</h2>
+    <p class="read">Use the pair projects from module 12 in the sandbox. Each pair breaks the project in one way at a time, swaps with another pair, and fixes theirs. Use <code>git commit --no-verify</code> where the hooks would catch the break. For every fix, note which column and row of the triage board it was.</p>
+    <ol class="steps read">
+      <li><b>Stale lock file.</b> Add a dependency to <code>pyproject.toml</code> without running <code>uv lock</code>. Merge request.</li>
+      <li><b>Bad reference.</b> Change <code>${var.catalog}</code> to <code>${var.catallog}</code> in a job. Merge.</li>
+      <li><b>Wrong audience.</b> Override the component's <code>oidc_audience</code> input with a wrong value in <code>.gitlab-ci.yml</code>. Merge.</li>
+      <li><b>Missing grant.</b> Point the job at a source table the SIT service principal can't read (the lead prepares one). The deploy succeeds; the run fails. Ask the lead for the grant and repair the run.</li>
+      <li><b>Code bug on one date.</b> Make the transform raise an error when <code>run_date</code> is a particular day. Run that date and read the trace. Fix it through the route, then re-run the date.</li>
+      <li><b>Backfill.</b> Run three dates one after another, then run them all again. Check the row counts didn't change on the second pass.</li>
+      <li><b>Write it down.</b> Each pair writes a "Known failures" row in their project's <code>RUNBOOK.md</code> for one of the breaks above.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band sec" id="check">
+  <div class="wrap">
+    <h2>Check yourself</h2>
+    <ul class="check read">
+      <li>A deploy job failed. How do you tell in a minute whether it's sign-in, validation or permissions?</li>
+      <li>Every project's deploy failed at the same time this morning. What's the likely cause, and who fixes it?</li>
+      <li>What's the difference between a repair run and running a date again, and when do you use each?</li>
+      <li>Why is re-running the same <code>run_date</code> safe in our projects?</li>
+      <li>A prod job is writing bad data right now. What do you do first, and what can't you do by hand?</li>
+      <li>What goes in a project's runbook, and when does it get updated?</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Names and thresholds are placeholders. Part of the CI/CD learning path, after module 12 (end to end). Modules 7 to 10 cover sign-in, Unity Catalog and Terraform, which most of the fixes above point to.</p>
+  </div>
+</footer>
+
+</body>
+</html>

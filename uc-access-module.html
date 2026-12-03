@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unity Catalog Access Module</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: internal session material, read alone or presented
+   IDEA the same engineering datasheet as modules 7, 9 and 10: one exact panel per concept
+   PICTURE the three keys (catalog, schema, table) drawn as nested objects on the first screen; credential vending as a sequence
+   COLOUR white ground, black ink, cobalt for privileges, green for what works, red for what fails
+   TYPE Space Grotesk 600 + Inter, JetBrains Mono for code
+   LAYOUT cobalt title strip; keys picture left and the rule right on a laptop; everything stacks on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e8ebf5);--mute:light-dark(#4a5062,#a3aac0);--line:light-dark(#d8dcea,#2a3150);--zone:light-dark(#eef2ff,#131a33);--cob:light-dark(#1240e0,#7d98ff);--cobink:light-dark(#ffffff,#0a0d18);--grn:light-dark(#0a7f50,#3ccf8e);--grnz:light-dark(#e6f6ee,#0f2a20);--warn:light-dark(#b3261e,#ff8a80);--warnz:light-dark(#fdecea,#2e1514);--code:light-dark(#f5f6fa,#10142a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:21px;margin-top:36px}
+h4{font-size:17px;margin-top:22px}
+p{margin:12px 0}
+a{color:var(--cob)}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;margin:14px 0}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.read{max-width:820px}
+.strip{background:var(--cob);color:var(--cobink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+.strip p{max-width:760px;font-size:18px;margin:14px 0 0}
+.strip .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:15px;opacity:.92}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .wrap{display:flex;gap:4px 22px;flex-wrap:wrap;padding-block:10px;font-size:15px;font-weight:500}
+nav a{text-decoration:none;color:var(--ink);white-space:nowrap}
+nav a:hover{color:var(--cob)}
+.modhead{display:grid;gap:18px;align-items:end}
+@media(min-width:800px){.modhead{grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr)}}
+.num{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(64px,9vw,104px);line-height:.85;color:var(--cob)}
+.glance{border:1px solid var(--line);border-radius:6px;padding:12px 16px;font-size:15px;display:grid;gap:4px}
+.glance b{font-weight:600}
+.keys{display:grid;gap:28px;margin-top:28px}
+@media(min-width:900px){.keys{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
+.nest{border:2px solid var(--cob);border-radius:8px;padding:12px 14px 14px;background:var(--zone)}
+.nest .nest{margin-top:10px;background:var(--bg)}
+.nest .nest .nest{background:var(--zone)}
+.nhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
+.nhead b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.nhead code{font-size:13px}
+.key{font:600 13px Inter,sans-serif;background:var(--cob);color:var(--cobink);padding:2px 9px;border-radius:99px;white-space:nowrap}
+.leaves{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin-top:10px}
+.leaf{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--bg);font-size:14px}
+.leaf b{display:block;font-family:"Space Grotesk",sans-serif;font-size:16px}
+.rule{border-top:3px solid var(--cob);padding-top:12px}
+.rule .big{font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,2.6vw,28px);font-weight:600;line-height:1.2;letter-spacing:-.01em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+.seq{min-width:720px;width:100%;height:auto;display:block}
+.seq text{font:13.5px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.seq .hd{font:600 15px "Space Grotesk",sans-serif;fill:var(--cobink);stroke:none}
+.figbox{border:1px solid var(--line);border-radius:6px;padding:14px;margin:18px 0;background:var(--bg)}
+.cols{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(18em,1fr))}
+.term{display:grid;grid-template-columns:minmax(7.5em,max-content) minmax(0,1fr);gap:6px 16px;font-size:15px;margin:12px 0}
+.term dt{font-weight:600}
+.term dd{margin:0}
+.note{border-left:4px solid var(--warn);background:var(--warnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.ok{border-left:4px solid var(--grn);background:var(--grnz);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+.info{border-left:4px solid var(--cob);background:var(--zone);padding:10px 14px;border-radius:0 6px 6px 0;margin:16px 0;font-size:15px}
+ol.steps{padding-left:22px}
+ol.steps>li{margin:10px 0;padding-left:4px}
+.check li{margin:6px 0}
+.sec{border-top:1px solid var(--line)}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.st thead{display:none}.st tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.st td{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.st td::before{content:attr(data-l);color:var(--mute);font-weight:600}.term{grid-template-columns:minmax(0,1fr)}.term dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+
+<header class="band strip">
+  <div class="wrap">
+    <h1>Unity Catalog access and secrets</h1>
+    <p>Session material for module 8 of the CI/CD learning path: who can read and write what, how a job gets to the files in S3 without holding any AWS keys, and how jobs use secrets safely.</p>
+    <div class="meta"><span>For everyone</span><span>About 2 hours, after module 7</span><span>Exercises in the MII sandbox</span></div>
+  </div>
+</header>
+
+<nav><div class="wrap"><a href="#keys">The three keys</a><a href="#vending">Behind a query</a><a href="#ours">Our setup</a><a href="#secrets">Secrets</a><a href="#lab">Hands-on</a><a href="#debug">Permission denied</a><a href="#check">Check yourself</a></div></nav>
+
+<section class="band" id="keys">
+  <div class="wrap">
+    <div class="modhead">
+      <div class="num">8</div>
+      <h2>To read a table you need three keys</h2>
+      <div class="glance"><span><b>For</b> everyone</span><span><b>Time</b> about 2 hours</span><span><b>You'll be able to</b> work out why a job gets "permission denied", ask for exactly the grant it needs, and use a secret without leaking it</span></div>
+    </div>
+
+    <div class="keys">
+      <div class="nest" aria-label="Unity Catalog objects, nested">
+        <div class="nhead"><b>Metastore</b><span style="font-size:14px;color:var(--mute)">one per region, shared by all workspaces</span></div>
+        <div class="nest">
+          <div class="nhead"><b>Catalog</b><code>cat_prod</code><span class="key">USE CATALOG</span></div>
+          <div class="nest">
+            <div class="nhead"><b>Schema</b><code>cat_prod.churn</code><span class="key">USE SCHEMA</span></div>
+            <div class="leaves">
+              <div class="leaf"><b>Table / view</b>SELECT, MODIFY</div>
+              <div class="leaf"><b>Volume</b>READ VOLUME, WRITE VOLUME</div>
+              <div class="leaf"><b>Model</b>EXECUTE</div>
+              <div class="leaf"><b>Function</b>EXECUTE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rule">
+        <p class="big">USE CATALOG on the catalog, USE SCHEMA on the schema, and the privilege on the object itself. Missing any one of them means no access.</p>
+        <p>The first two only let you <b>through the door</b>; they don't show any data on their own. That's why granting <code>SELECT</code> on a table isn't enough by itself, and it's the most common reason a new service principal can't read anything.</p>
+        <p>Every name has three parts: <code>catalog.schema.object</code>. Always write all three in code, so the same code reads the right environment when it's given another catalog.</p>
+      </div>
+    </div>
+
+    <h3>Words you'll see</h3>
+    <div class="cols">
+      <dl class="term">
+        <dt>Securable</dt><dd>Anything you can grant on: catalog, schema, table, volume, model, function, external location</dd>
+        <dt>Principal</dt><dd>Who gets the grant: a user, a group or a service principal</dd>
+        <dt>Privilege</dt><dd>What they may do: <code>SELECT</code>, <code>MODIFY</code>, <code>CREATE TABLE</code>…</dd>
+        <dt>Inheritance</dt><dd>A grant on a schema covers every table in it, now and later. A grant on a catalog covers every schema</dd>
+      </dl>
+      <dl class="term">
+        <dt>Owner</dt><dd>Each object has one. The owner can do everything with it and grant to others</dd>
+        <dt><code>MANAGE</code></dt><dd>Lets a non-owner grant and manage an object without owning it</dd>
+        <dt>Binding</dt><dd>Which workspaces can see a catalog, and whether read-write or read-only</dd>
+        <dt>Storage credential</dt><dd>An IAM role that Unity Catalog assumes to reach S3. People never get the role</dd>
+      </dl>
+    </div>
+
+    <h3>The privileges you'll actually use</h3>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Privilege</th><th>On</th><th>Allows</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Privilege"><code>USE CATALOG</code>, <code>USE SCHEMA</code></td><td data-l="On">catalog, schema</td><td data-l="Allows">Getting through to the objects inside. Needed for everything below</td></tr>
+        <tr><td data-l="Privilege"><code>SELECT</code></td><td data-l="On">table, view (or schema, catalog to inherit)</td><td data-l="Allows">Reading</td></tr>
+        <tr><td data-l="Privilege"><code>MODIFY</code></td><td data-l="On">table</td><td data-l="Allows">Insert, update, delete, merge. Not dropping or changing columns: that's the owner's</td></tr>
+        <tr><td data-l="Privilege"><code>CREATE SCHEMA</code>, <code>CREATE TABLE</code>, <code>CREATE VOLUME</code>, <code>CREATE MODEL</code></td><td data-l="On">catalog, schema</td><td data-l="Allows">Creating objects inside. The creator becomes the owner</td></tr>
+        <tr><td data-l="Privilege"><code>READ VOLUME</code>, <code>WRITE VOLUME</code></td><td data-l="On">volume</td><td data-l="Allows">Reading and writing files under <code>/Volumes/…</code></td></tr>
+        <tr><td data-l="Privilege"><code>EXECUTE</code></td><td data-l="On">function, model</td><td data-l="Allows">Calling a function, loading a registered model</td></tr>
+        <tr><td data-l="Privilege"><code>BROWSE</code></td><td data-l="On">catalog</td><td data-l="Allows">Seeing that objects exist and their metadata, without reading data</td></tr>
+      </tbody>
+    </table></div>
+    <div class="info"><b>Grant to groups, not people.</b> When someone joins or leaves, you change the group once instead of hunting for their grants on every object. Service principals are the exception: each deploy service principal gets its own grants.</div>
+  </div>
+</section>
+
+<section class="band sec" id="vending">
+  <div class="wrap">
+    <h2>What happens behind a query</h2>
+    <p class="read">No cluster, job or person holds AWS keys to read tables. Unity Catalog checks the grants, then hands the compute a short-lived credential that only works for that table's files. This is called <b>credential vending</b>.</p>
+    <div class="figbox scroll">
+      <svg class="seq" viewBox="0 0 780 470" role="img" aria-label="Sequence of a query: compute asks Unity Catalog, Unity Catalog checks grants and gets temporary AWS credentials, compute reads S3">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/></marker></defs>
+        <g style="stroke:var(--line);stroke-width:2;stroke-dasharray:4 5"><line x1="100" y1="58" x2="100" y2="460"/><line x1="300" y1="58" x2="300" y2="460"/><line x1="500" y1="58" x2="500" y2="460"/><line x1="690" y1="58" x2="690" y2="460"/></g>
+        <rect x="20" y="14" width="160" height="40" rx="6" style="fill:var(--cob)"/><text class="hd" x="100" y="40" text-anchor="middle">Job compute</text>
+        <rect x="220" y="14" width="160" height="40" rx="6" style="fill:var(--cob)"/><text class="hd" x="300" y="40" text-anchor="middle">Unity Catalog</text>
+        <rect x="420" y="14" width="160" height="40" rx="6" style="fill:var(--cob)"/><text class="hd" x="500" y="40" text-anchor="middle">AWS STS</text>
+        <rect x="620" y="14" width="140" height="40" rx="6" style="fill:var(--cob)"/><text class="hd" x="690" y="40" text-anchor="middle">S3 bucket</text>
+        <rect x="18" y="72" width="164" height="54" rx="6" style="fill:var(--zone);stroke:var(--line)"/>
+        <text x="100" y="94" text-anchor="middle">1. SELECT … FROM</text><text x="100" y="114" text-anchor="middle">cat_prod.churn.features</text>
+        <g style="stroke:var(--ink);stroke-width:1.6;fill:none">
+          <line x1="100" y1="152" x2="298" y2="152" marker-end="url(#ah)"/>
+          <line x1="300" y1="270" x2="498" y2="270" marker-end="url(#ah)"/>
+          <line x1="500" y1="310" x2="302" y2="310" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+          <line x1="300" y1="356" x2="102" y2="356" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+          <line x1="100" y1="420" x2="688" y2="420" marker-end="url(#ah)"/>
+        </g>
+        <text x="200" y="144" text-anchor="middle">2. who is asking, for what?</text>
+        <rect x="212" y="172" width="176" height="74" rx="6" style="fill:var(--zone);stroke:var(--line)"/>
+        <text x="300" y="194" text-anchor="middle">3. check the three keys,</text><text x="300" y="214" text-anchor="middle">groups, inheritance,</text><text x="300" y="234" text-anchor="middle">row filters, masks</text>
+        <text x="400" y="262" text-anchor="middle">4. assume storage role</text>
+        <text x="400" y="302" text-anchor="middle">temporary credentials</text>
+        <text x="200" y="348" text-anchor="middle">5. file paths + credentials</text>
+        <text x="200" y="374" text-anchor="middle">for this table only, short-lived</text>
+        <text x="390" y="412" text-anchor="middle">6. read the table's files directly</text>
+      </svg>
+    </div>
+    <div class="cols">
+      <div>
+        <h4 style="margin-top:0">What this explains</h4>
+        <ul>
+          <li>The check happens in step 3, for the identity running the code. In a job that's the job's <b>run-as</b> identity, not whoever deployed it or clicked "Run".</li>
+          <li>Reading by S3 path (<code>s3://bucket/…</code>) skips the table and needs an <b>external location</b> grant. Use table names and <code>/Volumes/…</code> paths instead.</li>
+          <li>A table grant can't leak access to the rest of the bucket: the vended credential covers only that table's files.</li>
+        </ul>
+      </div>
+      <div>
+        <h4 style="margin-top:0">Where the storage pieces come from</h4>
+        <ul>
+          <li><b>Storage credential:</b> an IAM role whose trust policy lets Unity Catalog assume it. The platform team creates it (Terraform, module 10).</li>
+          <li><b>External location:</b> an S3 prefix plus the storage credential that reaches it.</li>
+          <li><b>Managed location:</b> where a catalog's managed tables and volumes are stored. Teams just create tables; Unity Catalog chooses the paths.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="ours">
+  <div class="wrap">
+    <h2>How it's laid out in our setup</h2>
+    <p class="read">There's one catalog per environment, and each workspace only sees the catalogs bound to it. The same code runs everywhere; each bundle target passes the catalog to read from and the catalog to write to. Names below are generic.</p>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>Who</th><th>Where</th><th>Grants</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Who">Deploy service principal (one per environment)</td><td data-l="Where"><code>cat_sit</code> or <code>cat_prod</code></td><td data-l="Grants"><code>USE CATALOG</code>; owns its project schema and that schema's <code>artifacts</code> volume; <code>USE SCHEMA</code> + <code>SELECT</code> on the source schemas</td><td data-l="Why">Jobs run as this service principal, so it can write only to its own project and read only its inputs</td></tr>
+        <tr><td data-l="Who">DS group</td><td data-l="Where"><code>cat_prod</code>, seen from the exp workspace</td><td data-l="Grants">The catalog is bound <b>read-only</b> to exp; <code>USE CATALOG</code>, <code>USE SCHEMA</code>, <code>SELECT</code></td><td data-l="Why">Exploration on real data with no way to change it, even by mistake</td></tr>
+        <tr><td data-l="Who">DS group</td><td data-l="Where"><code>cat_exp</code></td><td data-l="Grants"><code>USE CATALOG</code>, <code>CREATE SCHEMA</code></td><td data-l="Why">Each person writes into a personal schema they own</td></tr>
+        <tr><td data-l="Who">People</td><td data-l="Where"><code>cat_sit</code>, <code>cat_prod</code> project schemas</td><td data-l="Grants">Read at most; no <code>MODIFY</code></td><td data-l="Why">Only the pipeline changes SIT and prod</td></tr>
+      </tbody>
+    </table></div>
+    <div class="cols">
+      <div class="info"><b>Ownership follows the creator.</b> A table created by a job is owned by the job's run-as service principal. That's what we want in SIT and prod, but it means a person can't drop or alter it. Fix things through the pipeline, not by hand.</div>
+      <div class="note"><b>Grants as code: <code>databricks_grants</code> vs <code>databricks_grant</code>.</b> In Terraform, <code>databricks_grants</code> owns <b>all</b> grants on an object and removes any it doesn't list. <code>databricks_grant</code> manages one principal's grants. Mix them on the same object, or add grants by hand alongside <code>databricks_grants</code>, and they'll be removed on the next apply.</div>
+    </div>
+<pre><code>-- what the onboarding grants look like in SQL (Terraform does the same in module 10)
+GRANT USE CATALOG ON CATALOG cat_prod TO `sp-customer-churn-prod-deploy`;
+ALTER SCHEMA cat_prod.customer_churn OWNER TO `sp-customer-churn-prod-deploy`;
+GRANT USE SCHEMA, SELECT ON SCHEMA cat_prod.crm TO `sp-customer-churn-prod-deploy`;   -- a source</code></pre>
+  </div>
+</section>
+
+<section class="band sec" id="secrets">
+  <div class="wrap">
+    <h2>Secrets: a separate system with its own permissions</h2>
+    <p class="read">Secret scopes aren't Unity Catalog objects. They have their own permissions (READ, WRITE, MANAGE per user, group or service principal), so a <code>GRANT</code> in SQL doesn't touch them. Module 10 covers creating scopes with Terraform and filling them from Vault; this part is about using them.</p>
+    <div class="cols">
+      <div>
+        <h3 style="margin-top:0">Using a secret</h3>
+<pre><code># in code: read it where it's used, never store it
+password = dbutils.secrets.get(scope="customer-churn", key="db-password")
+df = (spark.read.format("jdbc")
+      .option("url", jdbc_url)
+      .option("user", "svc_churn")
+      .option("password", password)
+      .load())</code></pre>
+        <p>Or let Databricks put it in a job's environment variable or Spark config, so the code never handles the lookup:</p>
+<pre><code># databricks.yml, on a job cluster
+spark_env_vars:
+  DB_PASSWORD: "{{secrets/customer-churn/db-password}}"</code></pre>
+      </div>
+      <div>
+        <h3 style="margin-top:0">What redaction does and doesn't do</h3>
+        <ul>
+          <li>Printing a secret in a notebook shows <code>[REDACTED]</code>. That only matches the exact value in the output.</li>
+          <li>Anyone with READ can still get it out: reverse it, encode it, write it to a table. <b>The scope permissions are the real control</b>, so READ goes only to the service principals that run the jobs.</li>
+          <li>Never log a secret, put it in <code>conf/*.yml</code> or <code>databricks.yml</code>, pass it as a job parameter (parameters are visible in the run page), or commit a <code>.env</code> file.</li>
+        </ul>
+        <div class="ok"><b>The best secret is no secret.</b> For S3, use Unity Catalog storage credentials (as above). For other AWS services, Unity Catalog <b>service credentials</b> give boto3 temporary credentials in the same way, with no access key to store.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="lab">
+  <div class="wrap">
+    <h2>Hands-on in the sandbox</h2>
+    <p class="read">Use the sandbox SIT workspace and the service principal from module 7. Before the session, the lead creates a catalog <code>cat_lab</code>, gives each pair <code>CREATE SCHEMA</code> on it, and gives each person the "Service principal: User" role on their pair's service principal, so jobs can run as it. Each step names what to watch for.</p>
+    <ol class="steps read">
+      <li><b>Look around.</b> In Catalog Explorer, open <code>cat_lab</code> and its Permissions tab. Then run <code>SHOW GRANTS ON CATALOG cat_lab</code> and compare the two.</li>
+      <li><b>Make something to protect.</b> Create <code>cat_lab.&lt;pair&gt;</code> and a small table in it. Check who owns both.</li>
+      <li><b>One key isn't enough.</b> Create a job that runs as your service principal and does <code>SELECT count(*) FROM cat_lab.&lt;pair&gt;.demo</code>. Grant only <code>SELECT</code> on the table and run it. Read the error.</li>
+      <li><b>Add the other two keys.</b> Grant <code>USE CATALOG</code> on <code>cat_lab</code>, then run again. Then grant <code>USE SCHEMA</code> on your schema. Note which error each run gives.</li>
+      <li><b>Inheritance.</b> Revoke <code>SELECT</code> on the table and grant it on the schema instead. Create a second table and confirm the job can read it without a new grant.</li>
+      <li><b>Writing.</b> Change the job to <code>INSERT</code> a row. It fails until you grant <code>MODIFY</code>. Then have the job <code>CREATE TABLE</code>: what does it need now, and who owns the new table? Try to drop it yourself.</li>
+      <li><b>Secrets.</b> Create a scope (<code>databricks secrets create-scope lab-&lt;pair&gt;</code>) and write a value through stdin: <code>printf '%s' "not-a-real-password" | databricks secrets put-secret lab-&lt;pair&gt; demo</code>. In a notebook, print it and see <code>[REDACTED]</code>; then print <code>len(...)</code> and see that the value is there.</li>
+      <li><b>Secrets in a job.</b> Have the job read the secret and print its length. It fails until you run <code>databricks secrets put-acl lab-&lt;pair&gt; &lt;sp-application-id&gt; READ</code>. Remove the permission again and watch it fail.</li>
+      <li><b>Clean up.</b> Drop your schema and delete your scope.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band sec" id="debug">
+  <div class="wrap">
+    <h2>When you get "permission denied"</h2>
+    <p class="read">First find out <b>who</b> is running the code: in a job, the run-as identity on the job page; in a notebook, you. Then read the error, which names the missing privilege and the object.</p>
+    <div class="scroll"><table class="st">
+      <thead><tr><th>What you see</th><th>What's missing or wrong</th></tr></thead>
+      <tbody>
+        <tr><td data-l="You see"><code>… does not have USE CATALOG on Catalog 'x'</code></td><td data-l="Missing">The first key. Grant <code>USE CATALOG</code></td></tr>
+        <tr><td data-l="You see"><code>… does not have USE SCHEMA on Schema 'x.y'</code></td><td data-l="Missing">The second key. Grant <code>USE SCHEMA</code></td></tr>
+        <tr><td data-l="You see"><code>… does not have SELECT on Table …</code> (or <code>MODIFY</code>)</td><td data-l="Missing">The privilege on the object, or on its schema to inherit</td></tr>
+        <tr><td data-l="You see"><code>… does not have CREATE TABLE on Schema …</code></td><td data-l="Missing">Creating needs its own privilege, on the schema</td></tr>
+        <tr><td data-l="You see">Works in my notebook, fails in the job</td><td data-l="Missing">The job runs as a service principal that lacks your grants. Check run-as</td></tr>
+        <tr><td data-l="You see">The catalog doesn't appear at all</td><td data-l="Missing">It isn't bound to this workspace, or you have nothing on it (not even <code>BROWSE</code>)</td></tr>
+        <tr><td data-l="You see">Write fails on a catalog you can read, in exp</td><td data-l="Missing">Working as intended: it's bound read-only there</td></tr>
+        <tr><td data-l="You see">S3 "Access Denied" with an <code>s3://</code> path</td><td data-l="Missing">The code reads by path. Use the table name or a volume path, or ask for an external location grant</td></tr>
+        <tr><td data-l="You see">Can't alter or drop a table you can write to</td><td data-l="Missing">Only the owner can. In SIT and prod that's the deploy service principal: change it through the pipeline</td></tr>
+        <tr><td data-l="You see">Secret read fails with a permission error</td><td data-l="Missing">READ on the secret scope. That's a scope permission, not a SQL grant</td></tr>
+        <tr><td data-l="You see">My grant disappeared after a Terraform apply</td><td data-l="Missing">The object is managed by <code>databricks_grants</code>. Add the grant in Terraform</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band sec" id="check">
+  <div class="wrap">
+    <h2>Check yourself</h2>
+    <ul class="check read">
+      <li>A new service principal has <code>SELECT</code> on <code>cat_prod.crm.customers</code> and still can't read it. What two grants are you missing?</li>
+      <li>Why does granting <code>SELECT</code> on a schema save work later?</li>
+      <li>A job works when you run its notebook by hand but fails on its schedule. What's the first thing you check?</li>
+      <li>Why can't a job's compute read any file in the bucket it likes, even though it reads S3 directly?</li>
+      <li>How can the DS team read production data in exp without being able to change it?</li>
+      <li>Someone has READ on a scope. Is the <code>[REDACTED]</code> output enough to keep the secret safe? What is?</li>
+      <li>Where should a database password never appear, and where should it live instead?</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Catalog, schema and principal names are placeholders. Part of the CI/CD learning path, with modules 7, 9 and 10 on the OIDC and Terraform page.</p>
+  </div>
+</footer>
+
+</body>
+</html>
